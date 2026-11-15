@@ -1,0 +1,21 @@
+// ---- RS-AC (anti-cheat) v2.1 - add to server.cfg, BEFORE the first map loads ----
+loadplugin rs_aimlog          // the plugin file: plugins/rs_aimlog.so
+set rs_ac 1                   // master switch: 0 = whole anti-cheat off (live by rcon, no restart)
+set rs_ac_record 1            // 0 = no aim_*.bin recordings; live alerts + scores still work
+set rs_ac_alerts 0            // 0 = shadow mode (log only). 1 = private alerts to admins
+set rs_vislog 1               // visibility log (crazy/_aclog.gsx): needed for WALLHACK + scores
+set sv_autodemorecord 0       // not needed: the plugin records a demo of each suspect from his first alert
+set rs_ac_modules 1           // v2.1: ask every player for his program + DLL list (20 s after joining, every
+                              //       10 min, at every alert); the plugin flags cheat tools / odd DLLs by itself
+                              //       (aimlog_modules <slot>). Lists are private: aimlog/modules/ is admin-only.
+// set rs_ac_modules_min 10      // minutes between list requests while he plays
+// set rs_ac_mod_rare 2          // RARE = this many players or fewer have the item ...
+// set rs_ac_mod_minplayers 30   // ... once this many players are recorded
+
+// cleanup is built in (every map change): change only if needed
+// set rs_ac_keep_days 2         // recordings / demos without an alert
+// set rs_ac_keep_alert_days 14  // with an alert
+// set rs_ac_max_mb 3000         // size cap for aimlog + demos
+
+// QUICK OFF without a restart: rcon set rs_ac 0     (or only the recordings: rcon set rs_ac_record 0)
+// ROLLBACK (one step): remove "loadplugin rs_aimlog" (or console: unloadplugin rs_aimlog) and set rs_vislog 0.

@@ -1,0 +1,9 @@
+# RS-AC admins - who receives the private anti-cheat alerts.
+# Put this file at:  <fs_homepath>/aimlog/admins.txt   (VPS: /home/cod4x/.callofduty4/aimlog/admins.txt)
+# One ID per line, any of: Steam ID (7656...), CoD4X player ID, or GUID as `status` / B3 show it
+# (the last 8 characters of a GUID are enough). Text after # is a comment.
+# Where to get them: `aimlog_stats` prints "id ...  steam ...  guid ..." under every online player.
+# Read when a map LOADS (map_rotate / map <name>), NOT on map_restart.
+#
+76561198278850276   # wsad (Steam ID)
+# put LeXuSXV's line here
