@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/rs_logo.png" height="80" alt="RS"></p>
+
 # RS-AC — server-side anti-cheat for CoD4X
 
 A CoD4X server plugin that watches every player's aim (every frame, not 20/s like GSC) and privately tells
