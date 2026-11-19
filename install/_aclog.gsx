@@ -12,10 +12,18 @@
 // COST: only enemies within 45 deg of the view and 6000 units are traced (the wallhack test only looks at
 // enemies near the crosshair), head first, chest only if the head is blocked. Measure in shadow mode.
 // GSC never calls the plugin, so this compiles and runs on a server without it.
+//
+// TEST CHEAT WALL MARKERS (2026-11-19): "rsac testcheat wall <player>" on a TEST server (rs_ac_mode test +
+// rs_ac_testcheats 1) makes the plugin set the server dvar rs_tc_wall = "3,7" (those slots). Each of those
+// players - and nobody else - sees a red marker over every living enemy's head, also through walls (a waypoint,
+// like an objective icon; no developer 1). Empty dvar = no markers; the loop then only reads one dvar per 0.5 s.
+// Without the plugin the dvar is never set, so nothing is ever shown.
 // ============================================================================
 
 init()
 {
+	precacheShader("waypoint_kill");
+	level thread wallMarkLoop();
 	if (getDvarInt("rs_vislog") != 1)
 		return;
 	level thread visLoop();
@@ -82,4 +90,115 @@ visSet(s)
 		return;
 	self.rsVisLast = s;
 	setDvar("rs_vis_" + self getEntityNumber(), s);
+}
+
+// ---- test cheat wall markers (see the header) ----
+wallMarkLoop()
+{
+	level endon("game_ended");
+	level.rsTcWallWas = false;
+	for (;;)
+	{
+		s = getDvar("rs_tc_wall");
+		players = level.players;
+		if (s == "")
+		{
+			if (level.rsTcWallWas)
+			{
+				for (i = 0; i < players.size; i++)
+					if (isDefined(players[i]))
+						players[i] wallMarkClear();
+				level.rsTcWallWas = false;
+				wallMarkCount(0);
+			}
+			wait 0.5;
+			continue;
+		}
+		level.rsTcWallWas = true;
+		on = strTok(s, ",");
+		shown = 0;
+		for (i = 0; i < players.size; i++)
+		{
+			a = players[i];
+			if (!isDefined(a))
+				continue;
+			n = a getEntityNumber();
+			tester = false;
+			for (k = 0; k < on.size; k++)
+				if (int(on[k]) == n)
+					tester = true;
+			if (tester)
+				shown += a wallMarkUpdate(players);
+			else
+				a wallMarkClear();
+		}
+		wallMarkCount(shown);
+		wait 0.05;
+	}
+}
+
+// one marker per living enemy, at most 12 (client hud elements are few); markers of gone / dead enemies go away
+wallMarkUpdate(players)
+{
+	if (!isDefined(self.rsTcMarks))
+		self.rsTcMarks = [];
+	seen = [];
+	count = 0;
+	for (j = 0; j < players.size && count < 12; j++)
+	{
+		b = players[j];
+		if (!isDefined(b) || !visEnemy(self, b))
+			continue;
+		key = "e" + b getEntityNumber();
+		seen[key] = true;
+		count++;
+		pos = b getTagOrigin("j_head") + (0, 0, 12);
+		if (!isDefined(self.rsTcMarks[key]))
+		{
+			m = newClientHudElem(self);
+			m.archived = false;
+			m.alpha = 0.9;
+			m.x = pos[0];
+			m.y = pos[1];
+			m.z = pos[2];
+			m setShader("waypoint_kill", 8, 8);
+			m setWayPoint(true, "waypoint_kill");
+			self.rsTcMarks[key] = m;
+		}
+		else
+		{
+			m = self.rsTcMarks[key];
+			m.x = pos[0];
+			m.y = pos[1];
+			m.z = pos[2];
+		}
+	}
+	keys = getArrayKeys(self.rsTcMarks);
+	for (k = 0; k < keys.size; k++)
+	{
+		if (isDefined(seen[keys[k]]))
+			continue;
+		self.rsTcMarks[keys[k]] destroy();
+		self.rsTcMarks[keys[k]] = undefined;
+	}
+	return count;
+}
+
+// rs_tc_wall_marks = markers shown right now (all testers) - so an admin / the rig can check it works (rcon)
+wallMarkCount(n)
+{
+	if (isDefined(level.rsTcMarkN) && level.rsTcMarkN == n)
+		return;
+	level.rsTcMarkN = n;
+	setDvar("rs_tc_wall_marks", n);
+}
+
+wallMarkClear()
+{
+	if (!isDefined(self.rsTcMarks))
+		return;
+	keys = getArrayKeys(self.rsTcMarks);
+	for (k = 0; k < keys.size; k++)
+		self.rsTcMarks[keys[k]] destroy();
+	self.rsTcMarks = undefined;
 }

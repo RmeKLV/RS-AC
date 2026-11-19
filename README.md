@@ -19,17 +19,58 @@ from odd places and DLLs that appear mid-game or at an alert by itself (`aimlog_
 2. Add the lines from `install/server_cfg.txt` to `server.cfg`.
 3. Put `install/admins.txt` (with your admins' Steam IDs) into `<fs_homepath>/aimlog/`
    (VPS: `/home/cod4x/.callofduty4/aimlog/`).
-4. Restart. The console says `rs_aimlog: shot tracing ON`, `rs_aimlog: hitbox silent-aim test ON` and `rs_aimlog: loaded v2.4 ...`.
+4. Restart. The console says `rs_aimlog: shot tracing ON`, `rs_aimlog: hitbox silent-aim test ON` and `rs_aimlog: loaded v2.5 ...`.
 5. **Key (v2.4, once):** type `rsac key` in the console / rcon. Send wsad the whole line (it has the **server code**).
    He sends back a key: type `rsac key set RSAC1-...` and change map once. `rsac key` then says `OK`.
    Without a key RS-AC checks nothing. The server needs outgoing internet (https) - see `docs/GUIDE.md` 0b.
 
 New admins: type `rsac` - it shows what is going on and what to type next.
 
-The mod part (`install/_aclog.gsx`, the line-of-sight logger) is already in the RS mod. Nothing else to set up:
-the plugin cleans its own files at every map change.
+The mod part (`install/_aclog.gsx`, the line-of-sight logger) is already in the RS mod. **v2.5:** copy the new
+`install/_aclog.gsx` over the mod's `crazy/_aclog.gsx` - it also holds the test-cheat wall markers (they only ever
+show on a test server, when an admin asks for them). Nothing else to set up: the plugin cleans its own files at
+every map change.
 
-## Commands (rcon / console, admins only)
+## Start here: `rsac` (rcon / console, admins only)
+
+`<player>` = slot number, part of his name, or his P-id. Every screen ends with **Next:** - what to type next.
+
+| Command | What it does |
+|---|---|
+| `rsac` | overview: is it working, who looks suspicious, who is on watch |
+| `rsac <player>` | one player: verdict, watch, live tests, signs, aim (incl. lock-on), DLLs, his folder |
+| `rsac find <text>` | everyone ever seen with that text in a name (also players who left) |
+| `rsac watch <player> [days]` / `off` | demo + screenshot every map and shot cards for him / stop |
+| `rsac legit <player>` / `rsac cheater <player>` / `rsac undo <player>` | your verdict after watching his demo |
+| `rsac health` | is every part of the plugin working |
+| `rsac alerts on` / `off` | private admin messages / log only |
+| `rsac mode live` / `test` / `watch` | real server / test server / check only players on watch |
+| `rsac key` / `rsac key set <key>` | license key state, server code, set the key wsad sent |
+| `rsac testcheat ...` | **test servers only** - see below |
+| `rsac help` | all words, short |
+
+### Testing RS-AC on your own server (v2.5)
+
+No real cheats needed: on a **test server** the server itself makes cheat-like play, and RS-AC judges it like a real
+cheater (alerts, points, watch) but marks everything **TEST** and cleans it from the player's record by itself at the
+next map. Only works with `rsac mode test` + `set rs_ac_testcheats 1` + an admin; every player sees
+`TEST CHEATS ON`. By rcon, name the player (`rcon rsac testcheat silent wsad`) unless you are the only one online.
+
+| Command | What it does |
+|---|---|
+| `rsac testcheat` | what is on and what each cheat did |
+| `rsac testcheat aim snap\|soft\|closet [player]` | aimbot: instant lock / smooth lock / small pull near the target |
+| `rsac testcheat silent [player]` | silent aim: only the shot looks at the target |
+| `rsac testcheat trigger [player]` | fires when the crosshair is on an enemy |
+| `rsac testcheat nospread [player]` | every bullet exactly to the crosshair centre |
+| `rsac testcheat wall [player]` | red markers over every enemy, through walls, for him only |
+| `rsac testcheat <mode> off [player]` / `rsac testcheat off [player]` | one mode off / all off (by rcon without a player: everyone) |
+| `rsac testcheat clean <player>` | clean now (normally automatic at the next map; `set rs_ac_tc_autoclean 0` keeps the TEST lines) |
+| `rsac testcheat help` | all words and settings (`rs_ac_tc_fov`, `_smooth`, `_bone`, `_delay`, `_key`, `_show`, `_debug`) |
+
+Full details: `docs/GUIDE.md` section 5b.
+
+## Older detailed commands (rcon / console, admins only)
 
 | Command | What it does |
 |---|---|

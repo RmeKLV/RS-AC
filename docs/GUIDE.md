@@ -16,6 +16,10 @@ privately tells admins. It never bans and never kicks: **a person always makes t
 > he was seen with, **one folder per player** with everything odd about him, and a **plugin health log** that
 > notices when an update silently breaks something (section 4b).
 > New in v2.3 part 3: **`rsac`** - one command for admins that shows what matters and what to type next (section 0).
+> New in v2.4: license keys (`rsac key`, section 0b).
+> New in v2.5: **test cheats** - the server itself makes aimbot, silent aim, trigger, no-spread and wall markers on
+> a test server, so you can see what RS-AC catches without real cheats (`rsac testcheat`, section 5b); and the
+> **lock-on** witness: how exactly the aim follows a moving enemy and how fast it turns with his strafe (section 4g).
 
 ---
 
@@ -42,6 +46,7 @@ or his person id `P28960-000017` (from `rsac find`). If a name fits two players,
 | `rsac alerts on` / `off` | admins in game get private messages / only log everything (shadow mode) |
 | `rsac mode live` / `test` / `watch` | real server, test server, or check only players on watch (below) |
 | `rsac key` / `rsac key set <key>` | the license key: state, server code, set the key wsad sent (section 0b) |
+| `rsac testcheat ...` | **test servers only**: cheat-like play made by the server (aimbot, silent, trigger, no-spread, wall markers) to test RS-AC without real cheats - section 5b. `rsac testcheat help` lists every word |
 | `rsac help` | all of the above, short |
 
 **Recipes**
@@ -51,6 +56,8 @@ or his person id `P28960-000017` (from `rsac find`). If a name fits two players,
   A mistake? `rsac undo <player>`.
 - *A test server:* `rsac mode test` (bots are judged, the test tools are on, alerts on). Back: `rsac mode live`.
 - *Check only one suspect (less server load):* `rsac mode watch`, then `rsac watch <player>`. Back: `rsac mode live`.
+- *See for yourself what RS-AC catches:* on a test server `rsac mode test`, `set rs_ac_testcheats 1`,
+  `rsac testcheat silent <you>` - then `rsac <you>`. The test is cleaned from his record by itself at the next map (section 5b).
 
 **`rs_ac_mode`** (`set rs_ac_mode live` in server.cfg, or `rsac mode ...`). Changing the mode sets these once:
 
@@ -311,7 +318,8 @@ cheater list fed after an alert gave BAD + ODD + PROXY + GAMEDLL + 3 NEW-AT-ALER
 B3 broke twice before: from the engine **script-command** system (`addscriptcommand` / `CodeCallback_ScriptCommand`,
 July) and from the dev-rig commands in the shipped mod (10-19). RS-AC uses **neither**:
 - The mod part (`crazy/_aclog.gsx`) only **writes server dvars** (`rs_vis_<n>`). No chat commands, no script-command
-  callback, no `addscriptcommand`. It does nothing unless `rs_vislog 1`.
+  callback, no `addscriptcommand`. The logger does nothing unless `rs_vislog 1`; since v2.5 the same file reads one
+  more dvar (`rs_tc_wall`, set only by test cheats on a test server) every 0.5 s and then draws the test wall markers.
 - The plugin adds **0 GSC functions / methods** (checked with `plugininfo rs_aimlog`) and only **server console / rcon**
   commands (`aimlog_*`, list in section 5) - the same kind as CoD4X's own `status` / `record`,
   registered exactly like the `b3hide` plugin already running next to B3. B3's `!` chat commands never touch them.
@@ -625,7 +633,8 @@ Claude improves the tool from them (thresholds, points, new tests, bug fixes).
 `/home/cod4x/.callofduty4/aimlog/export/`. Yesterday's file is complete; today's grows until midnight.
 `python3 tools/learn.py <day files...>` prints a first report (per map: kills, distance, time to kill, HS %,
 hits per bullet; per test: reports and near misses at 50 / 75 / 90 % of the line; verdicts; dropped lines).
-Bots are left out unless `--bots`.
+Bots are left out unless `--bots`; test-cheat lines (`"tc":1`, section 5b) unless `--test`. A `fight` line's `d` field
+ends with `track_err,follow_ms` since v2.5 (older lines have none).
 
 ## 4f. Wall witnesses (v2.3 part 5a, record only)
 
@@ -688,6 +697,18 @@ player are open at once (a nearer enemy replaces the farthest). Per fight:
 - **Trigger**: ms from the crosshair entering the body (moving at 60 deg/s or more, fire up) to the shot.
 - **Lead side** (shot.inc.c, every hit where his screen was off the hitbox): was the crosshair **behind** the
   enemy's sideways movement (lag - normal) or **ahead** of it (the silent-aim side)? Counted, never judged.
+- **Lock-on** (v2.5, wsad 11-20: "when it locks on it stays there like a laser"; "some aimlocks just softly adjust
+  the aim towards the hitbox"). From the first moment the crosshair is on the enemy, 2 s of his view and the enemy's
+  movement on the 8 ms grid:
+  - `track_err`: while on the enemy and the enemy crosses the view at 10 deg/s or more, how far his view's movement
+    differs from the enemy's, per degree the enemy moved. An aimlock follows exactly (about 0); a hand wobbles and
+    lags (about 1).
+  - `follow_ms`: the enemy changes direction (a strafe: 20 deg/s one way, then 20 deg/s back) while he follows him:
+    ms until his view turns too. A human sees it and then reacts (about 150-300 ms); an aimlock reads the position
+    and turns within 1-2 commands, however smooth it is.
+  Unit-test models: hard lock 0.00 / 0 ms, soft lock 0.19 / 40 ms, a hand with 200 ms reaction 1.30 / 176 ms
+  (60, 125 and 333 fps). Only fights where he really tracked a moving enemy count - an instant one-shot gives nothing.
+  `rsac <player>` shows ` LOCK-ON  track error X, turns with a strafe after Y ms` for this map (`-` = not enough yet).
 - **Recoil** (Linux, every real bullet from the shot hook): how far the view lifts in the 150 ms after the shot.
   Under 0.3 degrees = a no-kick bullet. A weapon switch in that window (qs / switch binds) is never counted. Per map
   and weapon class with 10+ bullets: his **share** of no-kick bullets (`nokick`) against other players' shares -
@@ -708,9 +729,9 @@ drops open fights; the map's numbers go on.
 3. **Bursts** (a cheat switched on for some fights only): 3 of his last 8 fights each robot-like in 2 of 3 groups
    (reaction, path, trigger) while his map overall looks normal -> `aimburst` and an `events.log` line.
 
-**Record only.** The judge kinds `react`, `aimpath`, `aimpoint`, `trigger`, `aimjump`, `aimburst`, `recoil` start at
-**0 points** (judge.log lines only, never WATCH). judge.txt keys: `react_z`, `aimpath_z`, `aimpoint_z`, `trigger_z`, `recoil_z`
-(3), `aimjump_z` (3.5), `aim_min` (15 fights of one class on the map), `aim_norm_min` (500), `aim_norm_players` (20), `burst_n` (3),
+**Record only.** The judge kinds `react`, `aimpath`, `aimpoint`, `trigger`, `aimjump`, `aimburst`, `recoil`, `lockon` start at
+**0 points** (judge.log lines only, never WATCH). judge.txt keys: `react_z`, `aimpath_z`, `aimpoint_z`, `trigger_z`, `recoil_z`,
+`lockon_z` (3), `aimjump_z` (3.5), `aim_min` (15 fights of one class on the map), `aim_norm_min` (500), `aim_norm_players` (20), `burst_n` (3),
 `burst_win` (8), `burst_score` (2).
 
 Where it shows:
@@ -727,6 +748,109 @@ Test results (wsad on the test server, 2026-11-16, sniper mod):
   point. The aim path is read from the **last sub-movement** before on-target, because a DMA aimbot only pulls once
   the hand has brought the crosshair close.
 - wsad's switch binds (qs, Mouse4 fire + weapon switch) looked normal.
+
+## 5b. Testing on your own server: test cheats and drawing (v2.5)
+
+You do not need real cheats to test RS-AC (public cheat packs carry trojans - wsad's "Mombot" did). The server
+can **make cheat-like play itself**: every command a player sends passes the server before the game runs it, and
+RS-AC can change it there - exactly what a cheat in the player's game would have sent. The server never sees a
+cheat, only commands (view angles, buttons, timing) and the DLL list, so this tests every RS-AC check that looks
+at play. It cannot test the DLL-list check (no cheat DLL) or screenshot cleaners.
+
+**Locked.** Test cheats only work when ALL of these hold - so they can never run by accident on a real server:
+1. `rsac mode test` (rs_ac_mode test),
+2. `set rs_ac_testcheats 1` (off by default; not set by any mode),
+3. the command comes from the server console / rcon, or from an admin (admins.txt or CoD4X power 80),
+4. a Linux server (the Windows build says so and does nothing).
+If any of them stops holding, every test cheat switches off at once. They also switch off at every map change and
+when the player leaves.
+
+**Everyone knows.** While any test cheat is on, every player sees `TEST CHEATS ON - an admin is testing the
+anti-cheat on this server` once per map and when he joins. A real player it is switched on for is told privately
+(`RS-AC: an admin switched a TEST cheat ... ON/OFF for you`). Every switch goes to `aimlog/plugin/health.log` and
+his `events.log` (`TEST CHEAT;silent ON;by wsad`).
+
+**Detected as usual, marked TEST** (wsad 11-19/20). RS-AC judges a test-cheat player exactly like anyone else -
+alerts, admin messages, points, even WATCH - so you see the whole chain. Everything it writes about him **for the
+rest of that map** is marked:
+- `alerts.log` and his `events.log` lines end with `;TEST`, admin chat says `[RS-AC][TEST]` / `[RS-AC digest][TEST]`;
+- his `judge.log` lines end with `;TEST`, and a watch started by them says `TEST: ...`;
+- shot cards and learning-export lines get `"tc":1` (`tools/learn.py` leaves them out unless `--test`);
+- the judge counts TEST points only on their own map; test maps never become his own-past rows (`aim.txt`,
+  `form.txt`) and never feed the aim / wall norms of other players.
+**Cleaned by itself.** At the next map start RS-AC cleans every player who had a test cheat that map: his TEST lines
+in `judge.log` and `events.log`, his TEST cards and the watch the test started go; one line stays in his `events.log`
+and in health.log (`TEST CHEAT;clean: 3 judge lines, 4 events, 3 cards, test watch;by auto at map change`).
+`alerts.log` and the learning export keep their TEST-marked lines, so you can still see what was caught. During the
+map everything is there to look at (`rsac <player>`). Want to keep the TEST lines for longer? `set rs_ac_tc_autoclean 0`,
+then clean by hand when you are done: **`rsac testcheat clean <player>`** (after the map ended - lines written at map
+end are TEST too).
+
+### Words (`<player>` = slot, part of a name or P-id. Left out: yourself when typed in game as an admin; by rcon -
+the server cannot tell who sent it - the only real player online. With several players online, name him:
+`rcon rsac testcheat silent wsad`)
+| Type | What it does |
+|---|---|
+| `rsac testcheat` | what is on, for whom, and what each cheat did so far (commands, aimed, silent / nospread shots, trigger presses), the settings |
+| `rsac testcheat help` | every word, short |
+| `rsac testcheat aim snap [player]` | **aimbot, instant**: the view jumps onto the nearest enemy inside `rs_ac_tc_fov` and stays locked |
+| `rsac testcheat aim soft [player]` | **aimlock, smooth**: each command turns `rs_ac_tc_smooth` (15 %) of the way to the target - curved, human-looking |
+| `rsac testcheat aim closet [player]` | **closet aim**: only when he already aims within 3 deg, a small pull after a random 30-120 ms |
+| `rsac testcheat silent [player]` | **silent aim**: only the shot looks at the target; his screen never moves |
+| `rsac testcheat trigger [player]` | **trigger bot**: fires when his crosshair is on an enemy (after `rs_ac_tc_delay` ms) |
+| `rsac testcheat nospread [player]` | **no-spread**: every bullet flies exactly to the crosshair centre, also hip-fire, moving and jump-scoped |
+| `rsac testcheat wall [player]` | **wallhack**: red markers over every living enemy's head, through walls, only for him (needs the new `crazy/_aclog.gsx` in the mod; no `developer 1`). Aim / silent then also take enemies behind walls |
+| `rsac testcheat <mode> off [player]` | one mode off (e.g. `rsac testcheat aim off wsad`) |
+| `rsac testcheat off [player]` | every mode off. By rcon without a player: **off for everyone** |
+| `rsac testcheat clean <player>` | remove his TEST lines, cards and test watch now (normally done by itself at the next map start; a player is always needed) |
+
+Modes add up (`aim soft` + `trigger` + `wall` = a typical "legit" cheat config).
+
+### Settings (rcon `set ...`, live)
+| Dvar | Default | Meaning |
+|---|---|---|
+| `rs_ac_testcheats` | 0 | 1 = test cheats allowed (with `rs_ac_mode test`) |
+| `rs_ac_tc_fov` | 30 | aim / silent only take enemies within this many degrees of the view |
+| `rs_ac_tc_smooth` | 0.15 | `aim soft` / `closet`: share of the remaining angle per command (smaller = slower, more human) |
+| `rs_ac_tc_bone` | 0 | aim at 0 head, 1 neck, 2 chest, 3 the closest of the three. Real bones from the server's skeleton (the same the hitbox traces use); `rsac testcheat` shows how many aim points came from real bones |
+| `rs_ac_tc_delay` | 50 | trigger bot: ms on target before it fires (0 = at once) |
+| `rs_ac_tc_key` | 0 | aim only while 0 always, 1 holding ADS, 2 holding fire (like most real aimbots' hold key) |
+| `rs_ac_tc_show` | 1 | 1 = aim also **turns his screen** (the server changes the view offset it sends him); 0 = only the server's view locks, his screen stays (bullets still go to the target) |
+| `rs_ac_tc_autoclean` | 1 | at the next map start, clean every player who had a test cheat (0 = keep the TEST lines; clean by hand) |
+| `rs_ac_tc_debug` | 0 | 1 = one server-console line per test-cheat bullet: his own view, the view the cheat sent, where it wanted the bullet, where the bullet really went (`bullet-want 0.00 deg` = perfect) |
+
+### How they work (for the curious)
+- The bullet of a command is made from the view **before** the game runs that command (CoD4: `ps->viewangles` +
+  sway, in `ClientThink_real` before `Pmove`). Silent, no-spread and the trigger therefore put the shot view there too.
+- No-spread uses the engine's own spread: the same seed (the command time) and spread size the game will use, and
+  calls the engine's `Bullet_Endpos` to know where the bullet would go - then turns that one command the other way.
+  Measured in game (wsad, jump-scopes): 1.2-7.7 deg off without, 0.00-0.13 deg with.
+- Bot Warfare bots set their own view from their script every frame, so on **bots** silent / no-spread / aim show
+  little. Test with a human (yourself).
+
+### What RS-AC caught in wsad's first runs (11-20, sniper mod)
+| Test cheat | RS-AC |
+|---|---|
+| aim snap | SNAP alerts (5-20 deg snaps onto the head) |
+| silent | SILENT + SILENTHB (proof: hits while the screen was 1.4-1.8 deg off the real hitbox) |
+| nospread | NOSPREAD (proof) on hip-fire; scoped / jump shots show as SILENT + SILENTHB (the turned command looks like silent aim) |
+| wall | WALLHACK once (tracking a hidden enemy for 5 s) |
+| aim soft / closet, trigger | no alert - only the record-only witnesses (reaction 406 ms vs 972 ms for players; the lock-on witness, section 4g) |
+
+### Seeing shots and hitboxes in your game (drawing)
+For checking single shots, not needed for detection: `aimlog_showhb <your slot> <slot|all|off>` (the exact hitboxes
+a bullet was tested against) and `aimlog_showshots <your slot> <slot|all|off>` (every bullet: green hit, red miss,
+blue = the same bullet from his screen view). Section 5 has the details.
+- Needs `set rs_ac_drawtools 1` on the server (`rsac mode test` sets it once) and a Linux server.
+- **Depends on the client:** wsad saw the lines on the VPS in **CodTV 1.1.0 without** `developer 1`; the official
+  CoD4X client on the local test server needed `developer 1` (start the game with `+set developer 1` - the RS mod
+  blocks it in the console; `linux_server/join_test.bat` does it). `developer 1` is not `sv_cheats`.
+- Your slot: `rcon status` (the `num` column).
+- Each picture freezes ~3 s; at most one per second (every line is a network message and costs the watcher ping).
+- **Off:** `set rs_ac_drawtools 0` stops all drawing at once (read every frame) - also type `aimlog_showhb <your slot> off`
+  / `aimlog_showshots <your slot> off`, or drawing resumes when drawtools is switched on again.
+- Wall markers (above) are different: live waypoint icons, no `developer 1`, from the mod's GSC.
+- Detection never needs `developer 1` or drawtools - only the drawing does.
 
 ## 5. Detailed reference (older commands and single settings)
 
@@ -746,7 +870,7 @@ New admins: `rsac` (section 0) covers normal work. Everything below still works 
 | `rs_ac_clean` | 1 | the plugin's own cleanup at every map change (0 if a cron job does it instead) |
 | `rs_ac_cards` | 1 | shot cards (section 4d). 0 = none written. Read at map load |
 | `rs_ac_learn` | 1 | the learning export (section 4e). 0 = no day file written (old ones are still cleaned up). Read at map load |
-| `rs_vislog` | 0 | 1 = the GSC visibility logger runs (`crazy/_aclog.gsx`); needed for WALLHACK + the scores. Read at map load |
+| `rs_vislog` | 0 | 1 = the GSC visibility logger runs (`crazy/_aclog.gsx`); needed for WALLHACK + the scores. Read at map load. (The same file also holds the test-cheat wall markers, section 5b - they run without `rs_vislog`, only when a test cheat asks for them) |
 | `sv_autodemorecord` | 0 | CoD4X built-in: demo of **every** player (~1 GB/hour). Not needed any more - suspect demos replace it |
 
 ### Tuning
@@ -804,7 +928,7 @@ New admins: `rsac` (section 0) covers normal work. Everything below still works 
 | `aimlog_admin` | prints "you have RS-AC admin access" |
 
 CoD4X keeps at most **20 commands per plugin** and does not check it (a 21st overwrites the plugin's memory
-table - part 2a had 21). RS-AC registers 19; a 21st is refused with an error. Test-only commands are folded into
+table - part 2a had 21). RS-AC registers all 20 (the 20th is `rsac`); a 21st is refused with an error. New words go into `rsac` (e.g. `rsac testcheat`). Test-only commands are folded into
 others (`aimlog_testalert <slot> <kind>`, `aimlog_hitbox <eye> <target>`, `aimlog_modules <slot> <file>`).
 | `loadplugin rs_aimlog` / `unloadplugin rs_aimlog` | CoD4X built-ins: load / unload the plugin |
 
@@ -876,7 +1000,7 @@ Not needed to run the anti-cheat - only for a deeper look at a recording.
 | Tool | Use |
 |---|---|
 | `read_aimlog.py <file>` | quick first look at one `aim_*.bin` recording |
-| `learn.py <day files> [--bots]` | first report from the learning export (section 4e); Python 3 only, no numpy |
+| `learn.py <day files> [--bots] [--test]` | first report from the learning export (section 4e); Python 3 only, no numpy |
 | `analyze.py <files>` | every test per player for recordings; `--plant-silent N` plants N fake silent-aim shots into a real recording and checks they are found (self-test) |
 
 ## 8. Test results (local, 2026-11-14)

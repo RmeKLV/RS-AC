@@ -1,4 +1,4 @@
-// ---- RS-AC (anti-cheat) v2.4 - add to server.cfg, BEFORE the first map loads ----
+// ---- RS-AC (anti-cheat) v2.5 - add to server.cfg, BEFORE the first map loads ----
 set rs_ac_key ""              // v2.4: the key wsad sent (RSAC1-...). Or type: rsac key set <key>. Get one: rsac key
 loadplugin rs_aimlog          // the plugin file: plugins/rs_aimlog.so
 set rs_ac_mode live           // live = real server, test = test server (bots judged, test tools on),
@@ -25,3 +25,9 @@ set rs_ac_modules 1           // v2.1: ask every player for his program + DLL li
 
 // QUICK OFF without a restart: rcon set rs_ac 0     (or only the recordings: rcon set rs_ac_record 0)
 // ROLLBACK (one step): remove "loadplugin rs_aimlog" (or console: unloadplugin rs_aimlog) and set rs_vislog 0.
+
+// ---- TEST SERVER ONLY - never on the real server ----
+// set rs_ac_mode test          // bots judged, test tools on, alerts on
+// set rs_ac_testcheats 1       // v2.5: allow rsac testcheat (server-made aimbot / silent / trigger / no-spread /
+//                              //       wall markers to see what RS-AC catches). Cleaned by itself at map change.
+//                              //       rsac testcheat help - GUIDE section 5b
