@@ -1,0 +1,975 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RS-AC shot card viewer</title>
+<!-- RS-AC part 4: opens one shot card ("card":1) offline. No network, nothing stored. -->
+<style>
+:root { --bg: #111418; --panel: #181c21; --line: #2a3038; --text: #d8dde3; --dim: #8a929b; --warn: #ffd400;
+  --err: #ff5252; --btn: #232a32; --btnh: #2e3742; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
+#app { display: flex; flex-direction: column; height: 100%; }
+header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+header b { font-size: 14px; }
+#fname { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button { background: var(--btn); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px;
+  font: inherit; cursor: pointer; }
+button:hover { background: var(--btnh); }
+button.on { border-color: #4aa3ff; color: #fff; }
+main { flex: 1; display: flex; min-height: 0; }
+#left { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+#view { position: relative; flex: 1; min-height: 240px; }
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+#empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px;
+  color: var(--dim); font-size: 15px; border: 2px dashed transparent; }
+#view.drag #empty, body.drag #empty { border-color: #4aa3ff; }
+#ctrls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 10px; border-top: 1px solid var(--line); }
+#ctrls .sep { width: 10px; }
+#ctrls #mode { color: var(--dim); margin-left: auto; }
+#tl { height: 64px; width: 100%; display: block; cursor: pointer; border-top: 1px solid var(--line); }
+aside { width: 360px; max-width: 40%; overflow: auto; background: var(--panel); border-left: 1px solid var(--line); padding: 10px 14px; }
+aside h3 { margin: 12px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--dim); }
+aside table { border-collapse: collapse; width: 100%; }
+aside td { padding: 1px 0; vertical-align: top; }
+aside td:first-child { color: var(--dim); width: 38%; padding-right: 8px; }
+.notice { color: var(--warn); margin: 2px 0; }
+#err { background: #3a1416; color: #ffb3b3; border: 1px solid var(--err); padding: 6px 12px; margin: 8px 14px 0; border-radius: 4px; }
+.keys { color: var(--dim); font-size: 12px; margin-top: 14px; }
+@media (max-width: 800px) {
+  main { flex-direction: column; }
+  aside { width: auto; max-width: none; border-left: 0; border-top: 1px solid var(--line); max-height: 45%; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <b>RS-AC shot card viewer</b>
+    <button id="openBtn" type="button">Open card</button>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+    <span id="fname"></span>
+  </header>
+  <div id="err" hidden></div>
+  <main>
+    <div id="left">
+      <div id="view">
+        <canvas id="cv"></canvas>
+        <div id="empty"><span>Drop a shot card (.json) here, or</span><button id="openBtn2" type="button">Open card</button></div>
+      </div>
+      <div id="ctrls">
+        <button id="bHome" type="button" title="Home: the opening frame">|&lt;</button>
+        <button id="bPrev" type="button" title="← one command back">&lt;</button>
+        <button id="bNext" type="button" title="→ one command on">&gt;</button>
+        <button id="bPlay" type="button" title="Space">Play</button>
+        <button class="spd" data-s="1" type="button">1x</button>
+        <button class="spd" data-s="0.25" type="button">0.25x</button>
+        <button class="spd on" data-s="0.1" type="button">0.1x</button>
+        <span class="sep"></span>
+        <button id="bEyes" type="button">His eyes</button>
+        <button id="bReset" type="button">Reset</button>
+        <span id="mode"></span>
+      </div>
+      <canvas id="tl"></canvas>
+    </div>
+    <aside id="panel"></aside>
+  </main>
+</div>
+<script id="rsac-core">
+/* pure logic, no DOM: tests/viewer/t_viewer.js runs this block in node */
+(function (G) {
+    'use strict';
+    var R = {};
+    var VERSION = 1;
+
+    function isObj(o) { return o !== null && typeof o === 'object' && !Array.isArray(o); }
+
+    /* text of a card file -> {ok, card, notices} or {ok:false, error} */
+    R.loadCard = function (text) {
+        var c;
+        text = String(text == null ? '' : text);
+        if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+        try { c = JSON.parse(text); } catch (e) { return { ok: false, error: 'broken file: ' + e.message }; }
+        if (!isObj(c) || typeof c.card !== 'number' || !isObj(c.header)) return { ok: false, error: 'not a shot card' };
+        if (c.card > VERSION) return { ok: false, error: 'card version ' + c.card + ' is newer than this viewer (' + VERSION + ')' };
+        ['aim', 'target_aim', 'reports', 'bullets'].forEach(function (k) { if (!Array.isArray(c[k])) c[k] = []; });
+        if (!isObj(c.shot)) c.shot = null;
+        if (!isObj(c.outline) || !Array.isArray(c.outline.parts)) c.outline = null;
+        var notices = [];
+        if (typeof c.header.bullets === 'string') notices.push('no bullet data (Windows build)');
+        if (!c.outline) notices.push('no hitbox outline in this card');
+        if (!c.target_aim.length) notices.push('no target recorded');
+        if (c.header.label === 'unflagged') notices.push('unflagged (not proof of clean)');
+        return { ok: true, card: c, notices: notices };
+    };
+
+    /* CoD colour codes (^ + one character) dropped; the UI shows it with textContent only */
+    R.plainName = function (s) { return String(s == null ? '' : s).replace(/\^./g, '').replace(/\^$/, ''); };
+
+    /* ---------------- maths (CoD: z up, degrees, pitch positive = down) ---------------- */
+    var RAD = Math.PI / 180;
+    function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+    function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+    function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+    function len(a) { return Math.sqrt(dot(a, a)); }
+    R.sub = sub; R.dot = dot; R.cross = cross; R.len = len;
+    R.add = function (a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; };
+    R.scale = function (a, s) { return [a[0] * s, a[1] * s, a[2] * s]; };
+
+    R.fwd = function (pitch, yaw) {
+        var p = pitch * RAD, y = yaw * RAD;
+        return [Math.cos(p) * Math.cos(y), Math.cos(p) * Math.sin(y), -Math.sin(p)];
+    };
+
+    /* a - b wrapped to (-180, 180] */
+    R.angleDiff = function (a, b) {
+        var d = ((a - b) % 360 + 360) % 360;
+        return d > 180 ? d - 360 : d;
+    };
+
+    R.angleBetween = function (u, v) {
+        var l = len(u) * len(v);
+        if (l < 1e-12) return 0;
+        var c = dot(u, v) / l;
+        return Math.acos(Math.max(-1, Math.min(1, c))) / RAD;
+    };
+
+    /* the last row with row[0] <= t, else the first; null for no rows */
+    R.rowIndex = function (rows, t) {
+        if (!rows || !rows.length) return -1;
+        var lo = 0, hi = rows.length - 1;
+        if (t < rows[0][0]) return 0;
+        while (lo < hi) {
+            var mid = (lo + hi + 1) >> 1;
+            if (rows[mid][0] <= t) lo = mid; else hi = mid - 1;
+        }
+        return lo;
+    };
+    R.rowAt = function (rows, t) {
+        var i = R.rowIndex(rows, t);
+        return i < 0 ? null : rows[i];
+    };
+
+    R.eye = function (row) { return [row[4], row[5], row[6] + row[8]]; };
+
+    R.turnAt = function (rows, t) {
+        var i = R.rowIndex(rows, t);
+        if (i <= 0) return 0;
+        return Math.hypot(R.angleDiff(rows[i][1], rows[i - 1][1]), R.angleDiff(rows[i][2], rows[i - 1][2]));
+    };
+
+    /* the ray start + s*dir (s >= 0) meets the quad's plane; null when parallel, behind or degenerate */
+    R.planeCross = function (start, dir, quad) {
+        var n = cross(sub(quad[1], quad[0]), sub(quad[3], quad[0])), nl = len(n);
+        if (nl < 1e-6) return null;
+        n = R.scale(n, 1 / nl);
+        var den = dot(n, dir);
+        if (Math.abs(den) < 1e-6) return null;
+        var s = dot(n, sub(quad[0], start)) / den;
+        if (s < 0) return null;
+        return R.add(start, R.scale(dir, s));
+    };
+
+    /* p inside the quad's rectangle (corner-0 edges as axes), 0.01 unit tolerance */
+    R.inQuad = function (p, quad) {
+        var u = sub(quad[1], quad[0]), v = sub(quad[3], quad[0]), w = sub(p, quad[0]);
+        var ul = len(u), vl = len(v), tol = 0.01;
+        if (ul < 1e-6 || vl < 1e-6) return false;
+        var a = dot(w, u) / ul, b = dot(w, v) / vl;
+        var n = cross(u, v), off = Math.abs(dot(w, n)) / len(n);
+        return a >= -tol && a <= ul + tol && b >= -tol && b <= vl + tol && off <= 0.5;
+    };
+
+    /* ---------------- part 4b: the exact outline shape (rows of runs [u0, u1, group] on the plane) ---------------- */
+    function okShape(s) {
+        return s && Array.isArray(s.c) && Array.isArray(s.right) && Array.isArray(s.up) && Array.isArray(s.rows) && s.rows.length > 0;
+    }
+    R.hasShape = function (outline) { return !!(outline && okShape(outline.shape)); };
+    R.toPlane = function (s, p) { var d = sub(p, s.c); return [dot(d, s.right), dot(d, s.up)]; };
+    R.fromPlane = function (s, u, v) { return R.add(s.c, R.add(R.scale(s.right, u), R.scale(s.up, v))); };
+    /* the shape's plane as a quad (for planeCross): centre, centre + right, centre + right + up, centre + up */
+    function shapeQuad(s) { return [s.c, R.add(s.c, s.right), R.add(R.add(s.c, s.right), s.up), R.add(s.c, s.up)]; }
+    function rowNear(s, v) {
+        var best = -1, bd = 0.5 + 1e-6;
+        for (var i = 0; i < s.rows.length; i++) { var d = Math.abs(s.rows[i][0] - v); if (d <= bd) { bd = d; best = i; } }
+        return best;
+    }
+    function groupInRow(row, u) {
+        for (var k = 1; k < row.length; k++) if (u >= row[k][0] && u <= row[k][1]) return row[k][2];
+        return -1;
+    }
+    R.shapeAt = function (s, u, v) { var i = rowNear(s, v); return i < 0 ? -1 : groupInRow(s.rows[i], u); };
+    /* a LOWER BOUND of the distance from (u,v) to group g (review 11-16 I2): along a row the edges are exact, but
+     * between rows 1 unit apart the part may reach up to the next row, so v only counts beyond 1 unit; 0 = maybe in */
+    R.shapeEdgeDist = function (s, u, v, g) {
+        var best = Infinity;
+        s.rows.forEach(function (row) {
+            for (var k = 1; k < row.length; k++) {
+                if (row[k][2] !== g) continue;
+                var du = u < row[k][0] ? row[k][0] - u : u > row[k][1] ? u - row[k][1] : 0;
+                var dv = Math.max(0, Math.abs(v - row[0]) - 1);
+                var d = Math.hypot(du, dv);
+                if (d < best) best = d;
+            }
+        });
+        return best;
+    };
+    function round2(x) { return Math.round(x * 100) / 100; }
+
+    /* inside a part (on a scanned row), on the edge (strictly between two rows that disagree: the true boundary is
+     * somewhere there, review 11-16 I1), or outside with a lower bound of the distance to the nearest part */
+    function rowByV(s, v) {
+        for (var i = 0; i < s.rows.length; i++) if (Math.abs(s.rows[i][0] - v) < 0.01) return s.rows[i];
+        return null;
+    }
+    R.shapeVerdict = function (outline, point) {
+        var s = outline.shape, uv = R.toPlane(s, point), u = uv[0], v = uv[1], g = -2;
+        var near = Math.round(v);
+        if (Math.abs(v - near) <= 0.05) {
+            var row = rowByV(s, near);
+            g = row ? groupInRow(row, u) : -1;
+        } else {
+            var ra = rowByV(s, Math.floor(v)), rb = rowByV(s, Math.floor(v) + 1);
+            var ga = ra ? groupInRow(ra, u) : -1, gb = rb ? groupInRow(rb, u) : -1;
+            if (ga === gb) g = ga;
+            else if (ga >= 0 && gb >= 0) {
+                var lo = Math.min(ga, gb), hi = Math.max(ga, gb), names = [R.groupName(lo), R.groupName(hi)];
+                return { text: 'on the edge between ' + names[0] + ' and ' + names[1], part: names[0], parts: names, groups: [lo, hi], dist: 0 };
+            } else {
+                var one = Math.max(ga, gb), nm = R.groupName(one);
+                return { text: 'on the edge of the ' + nm, part: nm, parts: [nm], groups: [one], dist: 0 };
+            }
+        }
+        if (g >= 0) return { text: 'inside ' + R.groupName(g), part: R.groupName(g), parts: [R.groupName(g)], groups: [g], dist: 0 };
+        var best = Infinity, bg = -1;
+        for (var gg = 0; gg < 8; gg++) { var d = R.shapeEdgeDist(s, u, v, gg); if (d < best) { best = d; bg = gg; } }
+        if (bg < 0) return { text: 'outside all parts', part: 'outside all parts', parts: [], groups: [], dist: Infinity };
+        return { text: 'outside, at least ' + best.toFixed(1) + ' units from the ' + R.groupName(bg), part: 'outside all parts',
+            parts: [], groups: [], dist: round2(best), nearest: R.groupName(bg) };
+    };
+
+    /* where a bullet's line crosses the outline plane, and which part holds that point: the exact shape when the
+     * card has one, else the rectangles */
+    R.crossPart = function (bullet, outline) {
+        if (!outline || !bullet) return null;
+        if (R.hasShape(outline)) {
+            var sp = R.planeCross(bullet.start, bullet.dir, shapeQuad(outline.shape));
+            if (!sp) return null;
+            var vd = R.shapeVerdict(outline, sp), hg = bullet.part != null ? R.partGroup(bullet.part) : -1;
+            var name = vd.groups.indexOf(hg) >= 0 ? R.groupName(hg) : vd.part;
+            return { point: sp, part: name, parts: vd.parts, text: vd.text, dist: vd.dist };
+        }
+        if (!outline.parts || !outline.parts.length) return null;
+        var pt = R.planeCross(bullet.start, bullet.dir, outline.parts[0].corners);
+        if (!pt) return null;
+        /* the rectangles are bounding boxes and can overlap (head / neck): list them all, and name the bullet's own
+         * hit group when it is one of them */
+        var parts = [], name = '', hitG = bullet.part != null ? R.partGroup(bullet.part) : -1;
+        for (var i = 0; i < outline.parts.length; i++) {
+            var p = outline.parts[i];
+            if (!R.inQuad(pt, p.corners)) continue;
+            parts.push(p.name);
+            if (!name) name = p.name;
+            if (hitG >= 0 && p.group === hitG) name = p.name;
+        }
+        return { point: pt, part: parts.length ? name : 'outside all parts', parts: parts };
+    };
+
+    /* ---------------- hit locations (engine hitLoc 0-19) -> body-part groups, as outline.inc.c part_group() ---- */
+    var GROUP_OF = [-1, 0, 0, 1, 2, 3, 4, 5, 4, 5, 4, 5, 6, 7, 6, 7, 6, 7, -1, -1];
+    var GROUPS = ['head', 'neck', 'upper torso', 'lower torso', 'right arm', 'left arm', 'right leg', 'left leg'];
+    var HITS = ['none', 'helmet', 'head', 'neck', 'upper torso', 'lower torso', 'right upper arm', 'left upper arm',
+        'right lower arm', 'left lower arm', 'right hand', 'left hand', 'right upper leg', 'left upper leg',
+        'right lower leg', 'left lower leg', 'right foot', 'left foot', 'gun', 'shield'];
+    R.partGroup = function (p) { return p >= 0 && p < GROUP_OF.length ? GROUP_OF[p] : -1; };
+    R.groupName = function (g) { return g >= 0 && g < GROUPS.length ? GROUPS[g] : ''; };
+    R.hitName = function (p) { return p > 0 && p < HITS.length ? HITS[p] : 'none'; };
+
+    /* ---------------- the card's moment ---------------- */
+    function isProof(r) { return r && (r.test === 'SILENTHB' || r.test === 'NOSPREAD'); }
+
+    R.proofReport = function (c) {
+        for (var i = 0; i < c.reports.length; i++) if (isProof(c.reports[i])) return c.reports[i];
+        return null;
+    };
+
+    /* outline frame (the only exact hitboxes) > first proof report > first report > first enemy hit > middle */
+    R.openingFrame = function (c) {
+        if (c.outline) return { t: c.outline.t, why: 'outline' };
+        var p = R.proofReport(c);
+        if (p) return { t: p.t, why: 'proof' };
+        if (c.reports.length) return { t: c.reports[0].t, why: 'report' };
+        for (var i = 0; i < c.bullets.length; i++) if (c.bullets[i].hit === 'enemy') return { t: c.bullets[i].t, why: 'hit' };
+        return { t: Math.round((c.header.window_ms || 0) / 2), why: 'middle' };
+    };
+
+    R.openingNote = function (c, f) {
+        var p = R.proofReport(c);
+        if (f.why !== 'outline' || !p || p.t === f.t) return '';
+        var d = Math.abs(p.t - f.t);
+        var amount = d < 100 ? d + ' ms' : (d / 1000).toFixed(1) + ' s';
+        return 'outline frame, ' + amount + (f.t < p.t ? ' before' : ' after') + ' the ' + p.test + ' report';
+    };
+
+    R.flaggedBullets = function (c, t) { return c.bullets.filter(function (b) { return b.t === t; }); };
+
+    R.headCentre = function (outline) {
+        if (!outline) return null;
+        for (var i = 0; i < outline.parts.length; i++) {
+            var p = outline.parts[i];
+            if (p.group === 0) {
+                var s = [0, 0, 0];
+                p.corners.forEach(function (q) { s = R.add(s, q); });
+                return R.scale(s, 0.25);
+            }
+        }
+        return null;
+    };
+
+    /* how far his view is from the target: head outline centre on the outline frame, else the target's eye */
+    /* the shot's numbers (P, part, margin) belong to the outline frame only when the proof report is that bullet's
+     * own report: at most one command later (the report is decided at the command after the shot). The card keeps
+     * the FIRST outline, which can be an earlier spray bullet. */
+    R.shotOnFrame = function (c) {
+        var p = R.proofReport(c);
+        if (!c.shot || !c.outline || !p || p.t < c.outline.t) return false;
+        if (!c.aim.length) return p.t - c.outline.t <= 50;
+        return R.rowIndex(c.aim, p.t) - R.rowIndex(c.aim, c.outline.t) <= 1;
+    };
+
+    /* his view direction at t: the screen view P on the shot's own outline frame (spec Goal 3), else his row */
+    R.viewIsP = function (c, t) {
+        return !!(R.shotOnFrame(c) && t === c.outline.t && Array.isArray(c.shot.P) && len(c.shot.P) > 0.5);
+    };
+    R.viewAt = function (c, t) {
+        if (R.viewIsP(c, t)) return R.scale(c.shot.P, 1 / len(c.shot.P));
+        var r = R.rowAt(c.aim, t);
+        return r ? R.fwd(r[1], r[2]) : null;
+    };
+
+    /* his eye at t: on the outline frame the bullet's start (the outline was traced from it), else the row's eye */
+    R.eyeAt = function (c, t) {
+        if (c.outline && t === c.outline.t) {
+            var b = R.flaggedBullets(c, t)[0];
+            if (b && Array.isArray(b.start) && b.start.length === 3) return b.start.slice();
+        }
+        var r = R.rowAt(c.aim, t);
+        return r ? R.eye(r) : null;
+    };
+
+    /* part 4b: where his screen view P (from the bullet's start) meets the outline plane - the shot's own frame only */
+    R.pCross = function (c) {
+        if (!R.viewIsP(c, c.outline ? c.outline.t : NaN)) return null;
+        var e = R.eyeAt(c, c.outline.t), P = R.viewAt(c, c.outline.t);
+        if (!e || !P) return null;
+        if (R.hasShape(c.outline)) {
+            var s = c.outline.shape;
+            return R.planeCross(e, P, [s.c, R.add(s.c, s.right), R.add(R.add(s.c, s.right), s.up), R.add(s.c, s.up)]);
+        }
+        return c.outline.parts.length ? R.planeCross(e, P, c.outline.parts[0].corners) : null;
+    };
+
+    /* rectangle fallback: distance from p (on the plane) to the quad's rectangle, 0 inside */
+    function quadDist(p, q) {
+        var u = sub(q[1], q[0]), v = sub(q[3], q[0]), w = sub(p, q[0]), ul = len(u), vl = len(v);
+        if (ul < 1e-6 || vl < 1e-6) return Infinity;
+        var a = dot(w, u) / ul, b = dot(w, v) / vl;
+        var da = a < 0 ? -a : a > ul ? a - ul : 0, db = b < 0 ? -b : b > vl ? b - vl : 0;
+        return Math.hypot(da, db);
+    }
+
+    /* "screen view N units outside the head" / "screen view inside the head": P against the part the server hit */
+    R.pVerdict = function (c) {
+        var pt = R.pCross(c);
+        if (!pt || !c.shot) return '';
+        var g = R.partGroup(c.shot.part), name = R.groupName(g), d = Infinity, capped = '';
+        if (g < 0) return '';
+        if (R.hasShape(c.outline)) {
+            var vd = R.shapeVerdict(c.outline, pt);
+            if (vd.groups.indexOf(g) >= 0) return vd.text.indexOf('inside') === 0 ? 'screen view inside the ' + name : 'screen view on the edge of the ' + name;
+            var uv = R.toPlane(c.outline.shape, pt);
+            d = R.shapeEdgeDist(c.outline.shape, uv[0], uv[1], g);
+            if (c.outline.shape.capped) capped = ' (some rows capped)';
+        } else
+            c.outline.parts.forEach(function (p) { if (p.group === g) d = Math.min(d, quadDist(pt, p.corners)); });
+        if (!isFinite(d)) return '';
+        if (d < 0.005) return 'screen view on the edge of the ' + name + capped;
+        /* review 11-16 I2: a lower bound, and in degrees from the bullet start too (spec) */
+        var deg = Math.atan(d / R.len(sub(pt, R.eyeAt(c, c.outline.t)))) * 180 / Math.PI;
+        return 'screen view at least ' + d.toFixed(1) + ' units (' + deg.toFixed(2) + '°) outside the ' + name + capped;
+    };
+
+    /* "his eyes" magnification at the opening frame: the target as if 150 units away (1 = no zoom, max 40) */
+    R.startZoom = function (c) {
+        var f = R.openingFrame(c), e = R.eyeAt(c, f.t), v = R.viewAt(c, f.t);
+        if (!e || !v) return 1;
+        var tp = (c.outline && f.t === c.outline.t) ? R.headCentre(c.outline) : null;
+        if (!tp) { var tr = R.rowAt(c.target_aim, f.t); tp = tr ? R.eye(tr) : null; }
+        if (!tp) { var fb = R.flaggedBullets(c, f.t)[0]; tp = fb ? fb.impact : null; }
+        if (!tp) return 1;
+        return Math.max(1, Math.min(40, R.dot(sub(tp, e), v) / 150));
+    };
+
+    R.offsetAt = function (c, t) {
+        var me = R.rowAt(c.aim, t);
+        if (!me) return null;
+        var pt = null, to = '';
+        if (c.outline && t === c.outline.t) { pt = R.headCentre(c.outline); to = 'head outline'; }
+        if (!pt) {
+            var tg = R.rowAt(c.target_aim, t);
+            if (!tg) return null;
+            pt = R.eye(tg); to = 'eye point';
+        }
+        return { deg: R.angleBetween(R.viewAt(c, t), sub(pt, R.eyeAt(c, t))), to: to, view: R.viewIsP(c, t) ? 'P' : 'row' };
+    };
+
+    R.rowInfo = function (c, t) {
+        var r = R.rowAt(c.aim, t);
+        if (!r) return null;
+        return { dt: t - R.openingFrame(c).t, pitch: r[1], yaw: r[2], turn: R.turnAt(c.aim, t), fire: r[7], ads: r[3],
+            stance: r[8], weapon: r[9] };
+    };
+
+    /* every time ← / → stop at: aim rows, the outline, reports, bullets and the opening frame (sorted, unique) */
+    R.stepTimes = function (c) {
+        var s = c.aim.map(function (r) { return r[0]; });
+        if (c.outline) s.push(c.outline.t);
+        c.reports.forEach(function (r) { s.push(r.t); });
+        c.bullets.forEach(function (b) { s.push(b.t); });
+        s.push(R.openingFrame(c).t);
+        s = s.filter(function (x) { return typeof x === 'number' && isFinite(x); }).sort(function (a, b) { return a - b; });
+        return s.filter(function (x, i) { return i === 0 || x !== s[i - 1]; });
+    };
+
+    R.nearestStep = function (steps, t) {
+        if (!steps.length) return t;
+        var i = R.rowIndex(steps.map(function (x) { return [x]; }), t);
+        if (i + 1 < steps.length && Math.abs(steps[i + 1] - t) < Math.abs(steps[i] - t)) i++;
+        return steps[i];
+    };
+
+    G.RSAC = R;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
+/* the page: canvas wireframe drawing, camera, timeline, panel. Card text only ever reaches the page via textContent. */
+(function () {
+    'use strict';
+    var R = window.RSAC;
+    var C = { green: '#3ddc84', red: '#ff5252', blue: '#4aa3ff', blueFaint: 'rgba(74,163,255,0.45)', white: '#ffffff',
+        orange: '#ff9f43', yellow: '#ffd400', grey: '#8a929b', path: '#7d93ab', grid: 'rgba(255,255,255,0.06)', bg: '#111418' };
+    var FOV = 65;
+    var $ = function (id) { return document.getElementById(id); };
+    var cv = $('cv'), ctx = cv.getContext('2d'), tl = $('tl'), tctx = tl.getContext('2d');
+    var S = null;              /* the open card's state */
+    var speed = 0.1, playing = false, lastNow = 0;
+
+    /* ---------------- loading ---------------- */
+    function showError(msg) { var e = $('err'); e.textContent = msg; e.hidden = !msg; }
+
+    function openText(text, name) {
+        var r = R.loadCard(text);
+        if (!r.ok) { showError((name ? name + ': ' : '') + r.error); return; }
+        showError('');
+        var c = r.card, f = R.openingFrame(c);
+        S = { card: c, notices: r.notices, name: name || '', frame: f, t: f.t, steps: R.stepTimes(c),
+            flagged: R.flaggedBullets(c, f.t), proof: R.proofReport(c), mode: 'eyes', orbit: null };
+        S.cross = S.flagged.map(function (b) { return R.crossPart(b, c.outline); });
+        S.pCross = R.pCross(c);
+        S.myPath = c.aim.map(R.eye);
+        S.tgPath = c.target_aim.map(R.eye);
+        S.focus = focusPoint();
+        S.zoom0 = R.startZoom(c);
+        S.zoom = S.zoom0;
+        S.onFrame = R.shotOnFrame(c);
+        S.floorZ = floorZ();
+        $('fname').textContent = name || '';
+        $('empty').hidden = true;
+        stop();
+        buildPanel();
+        draw();
+    }
+
+    function readFile(file) {
+        if (!file) return;
+        var fr = new FileReader();
+        fr.onload = function () { openText(fr.result, file.name); };
+        fr.onerror = function () { showError(file.name + ': could not read the file'); };
+        fr.readAsText(file);
+    }
+
+    $('openBtn').onclick = $('openBtn2').onclick = function () { $('file').value = ''; $('file').click(); };
+    $('file').onchange = function () { readFile(this.files[0]); };
+    document.addEventListener('dragover', function (e) { e.preventDefault(); document.body.classList.add('drag'); });
+    document.addEventListener('dragleave', function (e) { if (!e.relatedTarget) document.body.classList.remove('drag'); });
+    document.addEventListener('drop', function (e) {
+        e.preventDefault();
+        document.body.classList.remove('drag');
+        if (e.dataTransfer && e.dataTransfer.files.length) readFile(e.dataTransfer.files[0]);
+    });
+
+    /* ---------------- scene helpers ---------------- */
+    function aimRow(t) { return R.rowAt(S.card.aim, t); }
+    function tgtRow(t) { return R.rowAt(S.card.target_aim, t); }
+    function targetPoint(t) {
+        var c = S.card;
+        if (c.outline && t === c.outline.t) {
+            var h = R.headCentre(c.outline);
+            if (h) return h;
+            var q = c.outline.parts[0].corners, s = [0, 0, 0];
+            q.forEach(function (p) { s = R.add(s, p); });
+            return R.scale(s, 0.25);
+        }
+        var r = tgtRow(t);
+        return r ? R.eye(r) : null;
+    }
+    function focusPoint() {
+        var t = S.frame.t, me = aimRow(t), tp = targetPoint(t);
+        if (!tp && S.flagged.length) tp = S.flagged[0].impact;
+        if (me && tp) return R.scale(R.add(R.eye(me), tp), 0.5);
+        if (me) return R.add(R.eye(me), R.scale(R.fwd(me[1], me[2]), 300));
+        return tp || [0, 0, 0];
+    }
+    function floorZ() {
+        var z = Infinity;
+        S.card.aim.concat(S.card.target_aim).forEach(function (r) { if (r[6] < z) z = r[6]; });
+        return isFinite(z) ? z : S.focus[2] - 60;
+    }
+
+    /* ---------------- camera ---------------- */
+    function basis(f) {
+        var r = R.cross(f, [0, 0, 1]);
+        if (R.len(r) < 1e-6) r = [0, -1, 0];
+        r = R.scale(r, 1 / R.len(r));
+        return { f: f, r: r, u: R.cross(r, f) };
+    }
+    function camera() {
+        if (S.mode === 'eyes') {
+            /* at his true eye (the bullet's start on the outline frame), magnified by S.zoom like a scope: every
+             * angle is enlarged by the same factor, so nothing is distorted */
+            var ep = R.eyeAt(S.card, S.t), vf = R.viewAt(S.card, S.t);
+            if (ep && vf) { var b = basis(vf); b.p = ep; return b; }
+            if (!S.orbit) S.orbit = orbitFrom(null);
+            S.mode = 'orbit';
+        }
+        var o = S.orbit, f = R.fwd(o.pitch, o.yaw), bb = basis(f);
+        bb.p = R.sub(o.focus, R.scale(f, o.dist));
+        return bb;
+    }
+    /* the orbit starts from the current picture: it pivots around the point straight ahead at the target's depth */
+    function orbitFrom(cam) {
+        var focus = S.focus.slice(), from = cam ? cam.p : R.add(focus, [-300, 0, 120]);
+        if (cam) {
+            var tp = targetPoint(S.t) || targetPoint(S.frame.t) || S.focus;
+            focus = R.add(cam.p, R.scale(cam.f, Math.max(50, R.dot(R.sub(tp, cam.p), cam.f))));
+        }
+        var d = R.sub(focus, from), l = Math.max(R.len(d), 50);
+        return { focus: focus, dist: l, yaw: Math.atan2(d[1], d[0]) * 180 / Math.PI, pitch: -Math.asin(d[2] / l) * 180 / Math.PI };
+    }
+
+    var W = 0, H = 0, FPX = 1, CAM = null;
+    function proj(p) {
+        var v = R.sub(p, CAM.p);
+        return [R.dot(v, CAM.r), R.dot(v, CAM.u), R.dot(v, CAM.f)];
+    }
+    function scr(v) { return [W / 2 + v[0] * FPX / v[2], H / 2 - v[1] * FPX / v[2]]; }
+    var NEAR = 1;
+    /* a 3D segment clipped at the near plane -> screen points, or null */
+    function seg(a, b) {
+        var pa = proj(a), pb = proj(b);
+        if (pa[2] < NEAR && pb[2] < NEAR) return null;
+        if (pa[2] < NEAR || pb[2] < NEAR) {
+            var k = (NEAR - pa[2]) / (pb[2] - pa[2]);
+            var m = [pa[0] + (pb[0] - pa[0]) * k, pa[1] + (pb[1] - pa[1]) * k, NEAR];
+            if (pa[2] < NEAR) pa = m; else pb = m;
+        }
+        return [scr(pa), scr(pb)];
+    }
+    function line(a, b, color, width, dash) {
+        var s = seg(a, b);
+        if (!s) return;
+        ctx.strokeStyle = color; ctx.lineWidth = width || 1; ctx.setLineDash(dash || []);
+        ctx.beginPath(); ctx.moveTo(s[0][0], s[0][1]); ctx.lineTo(s[1][0], s[1][1]); ctx.stroke();
+        ctx.setLineDash([]);
+    }
+    function polyline(pts, color, width) {
+        ctx.strokeStyle = color; ctx.lineWidth = width || 1; ctx.beginPath();
+        var open = false;
+        for (var i = 1; i < pts.length; i++) {
+            var s = seg(pts[i - 1], pts[i]);
+            if (!s) { open = false; continue; }
+            if (!open) { ctx.moveTo(s[0][0], s[0][1]); open = true; }
+            ctx.lineTo(s[1][0], s[1][1]);
+        }
+        ctx.stroke();
+    }
+    function dot3(p, color, r) {
+        var v = proj(p);
+        if (v[2] < NEAR) return;
+        var s = scr(v);
+        ctx.fillStyle = color; ctx.beginPath(); ctx.arc(s[0], s[1], r || 3, 0, Math.PI * 2); ctx.fill();
+    }
+    function label(p, text, color, dy) {
+        var v = proj(p);
+        if (v[2] < NEAR) return;
+        var s = scr(v);
+        ctx.fillStyle = color; ctx.font = '12px system-ui, sans-serif'; ctx.fillText(text, s[0] + 6, s[1] + (dy || -6));
+    }
+    /* a filled strip with no edge lines (the exact outline is many of them side by side) */
+    function stripQuad(q, fill) {
+        var pts = [], i;
+        for (i = 0; i < 4; i++) { var v = proj(q[i]); if (v[2] < NEAR) return; pts.push(scr(v)); }
+        ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+        for (i = 1; i < 4; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.closePath();
+        ctx.fillStyle = fill; ctx.fill();
+    }
+    function quad(q, fill, stroke, width) {
+        var pts = [], i;
+        for (i = 0; i < 4; i++) { var v = proj(q[i]); if (v[2] < NEAR) return; pts.push(scr(v)); }
+        ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+        for (i = 1; i < 4; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.closePath();
+        ctx.fillStyle = fill; ctx.fill();
+        ctx.strokeStyle = stroke; ctx.lineWidth = width || 1; ctx.stroke();
+    }
+
+    /* ---------------- drawing ---------------- */
+    function resize(c, g) {
+        var dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+        if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return [w, h];
+    }
+
+    function hitGroupName() {
+        for (var i = 0; i < S.cross.length; i++) if (S.cross[i] && S.cross[i].part !== 'outside all parts') return S.cross[i].part;
+        if (S.card.shot && S.onFrame) return R.groupName(R.partGroup(S.card.shot.part));
+        return '';
+    }
+
+    function draw() {
+        var wh = resize(cv, ctx);
+        W = wh[0]; H = wh[1];
+        ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+        drawTimeline();
+        if (!S) return;
+        var t0 = performance.now();
+        CAM = camera();
+        FPX = (H / 2) / Math.tan(FOV / 2 * Math.PI / 180) * (S.mode === 'eyes' ? S.zoom : 1);
+        var c = S.card, t = S.t, i;
+
+        /* ground grid, 64-unit cells, ±1024 around the focus */
+        var gx = Math.round(S.focus[0] / 64) * 64, gy = Math.round(S.focus[1] / 64) * 64, z = S.floorZ;
+        for (i = -16; i <= 16; i++) {
+            line([gx + i * 64, gy - 1024, z], [gx + i * 64, gy + 1024, z], C.grid);
+            line([gx - 1024, gy + i * 64, z], [gx + 1024, gy + i * 64, z], C.grid);
+        }
+
+        /* paths */
+        polyline(S.myPath, C.path, 1.5);
+        polyline(S.tgPath, C.orange, 1.5);
+
+        /* the target at t: the exact outline only on its own frame, else a plain marker */
+        if (c.outline && t === c.outline.t && R.hasShape(c.outline)) {
+            /* part 4b: the exact outline, one thin strip per run (rows 1 unit apart) */
+            var sh = c.outline.shape, hitS = hitGroupName(), topV = -Infinity;
+            sh.rows.forEach(function (row) {
+                var v = row[0];
+                if (v > topV) topV = v;
+                for (var k = 1; k < row.length; k++) {
+                    var g = row[k][2], isHit = R.groupName(g) === hitS;
+                    var fill = isHit ? 'rgba(255,212,0,0.55)' : g === 0 ? 'rgba(255,159,67,0.55)' : 'rgba(255,159,67,0.32)';
+                    stripQuad([R.fromPlane(sh, row[k][0], v - 0.5), R.fromPlane(sh, row[k][1], v - 0.5),
+                        R.fromPlane(sh, row[k][1], v + 0.5), R.fromPlane(sh, row[k][0], v + 0.5)], fill);
+                }
+            });
+            label(R.fromPlane(sh, 0, topV + 1), 'exact outline from his eye, rows 1 unit apart', C.yellow, -10);
+        } else if (c.outline && t === c.outline.t) {
+            var hit = hitGroupName();
+            c.outline.parts.forEach(function (p) {
+                var isHit = p.name === hit, isHead = p.group === 0;
+                quad(p.corners, isHit ? 'rgba(255,212,0,0.18)' : isHead ? 'rgba(255,159,67,0.22)' : 'rgba(255,159,67,0.10)',
+                    isHit ? C.yellow : isHead ? '#ffb877' : 'rgba(255,159,67,0.75)', isHit || isHead ? 2 : 1);
+            });
+            var top = c.outline.parts[0].corners[3];
+            label(top, 'outline as seen from his eye', C.yellow, -10);
+        } else {
+            var tr = tgtRow(t);
+            if (tr) {
+                var feet = [tr[4], tr[5], tr[6]], eye = R.eye(tr);
+                line(feet, eye, C.grey, 1.5);
+                dot3(eye, C.orange, 3);
+                label(eye, 'position only', C.grey);
+            }
+        }
+
+        /* his other bullets: thin, from their time on (all of them on the opening frame) */
+        c.bullets.forEach(function (b) {
+            if (b.t === S.frame.t) return;
+            if (b.t > t && t !== S.frame.t) return;
+            line(b.start, b.impact, b.hit === 'enemy' ? C.green : C.red, 1);
+        });
+
+        /* the flagged bullets: thick, with the impact and the plane crossing */
+        S.flagged.forEach(function (b, k) {
+            line(b.start, b.impact, b.hit === 'enemy' ? C.green : C.red, 3);
+            dot3(b.impact, b.hit === 'enemy' ? C.green : C.red, 4);
+            if (S.cross[k]) dot3(S.cross[k].point, C.white, 3.5);
+        });
+        /* part 4b: where his screen view P meets the outline plane (the shot's own frame only) */
+        if (S.pCross && c.outline && t === c.outline.t) dot3(S.pCross, C.blue, 4);
+
+        /* the shot's screen view P, shot angles S, after-view A: from his eye at the proof report's frame */
+        if (c.shot && S.proof) {
+            /* from the bullet's start when the shot is the outline's own bullet, else his eye at the report */
+            var e = S.onFrame ? R.eyeAt(c, c.outline.t) : R.eyeAt(c, S.proof.t);
+            if (e) {
+                var L = S.flagged.length ? R.len(R.sub(S.flagged[0].impact, e)) : 1000;
+                if (!(L > 1)) L = 1000;
+                line(e, R.add(e, R.scale(c.shot.A, L)), C.blueFaint, 1.5);
+                line(e, R.add(e, R.scale(c.shot.S, L)), C.white, 1.5, [6, 5]);
+                line(e, R.add(e, R.scale(c.shot.P, L)), C.blue, 2);
+                label(R.add(e, R.scale(c.shot.P, L)), 'P', C.blue, 14);
+                label(R.add(e, R.scale(c.shot.S, L)), 'S', C.white, 26);
+                label(R.add(e, R.scale(c.shot.A, L)), 'A', C.blueFaint, 38);
+            }
+        }
+
+        /* him at t: a dot and a short view line */
+        var me = aimRow(t);
+        if (me && S.mode !== 'eyes') {
+            var ey = R.eye(me);
+            dot3(ey, C.blue, 4);
+            line(ey, R.add(ey, R.scale(R.fwd(me[1], me[2]), 40)), C.blue, 2);
+        }
+        if (S.mode === 'eyes') {       /* his crosshair */
+            ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1; ctx.beginPath();
+            ctx.moveTo(W / 2 - 8, H / 2); ctx.lineTo(W / 2 + 8, H / 2); ctx.moveTo(W / 2, H / 2 - 8); ctx.lineTo(W / 2, H / 2 + 8);
+            ctx.stroke();
+        }
+        $('mode').textContent = S.mode === 'eyes'
+            ? (R.viewIsP(S.card, S.t) ? 'his screen view P' : 'his eyes') +
+              (S.zoom > 1.05 ? ', ' + S.zoom.toFixed(1) + 'x zoom (wheel)' : '')
+            : 'free view (drag: rotate, wheel: zoom, right-drag: pan)';
+        S.drawMs = performance.now() - t0;
+        updateNow();
+    }
+
+    /* ---------------- timeline ---------------- */
+    function tlX(t, w) { var span = S.card.header.window_ms || (S.steps[S.steps.length - 1] || 1); return 10 + (w - 20) * Math.max(0, Math.min(1, t / span)); }
+    function tlT(x, w) { var span = S.card.header.window_ms || (S.steps[S.steps.length - 1] || 1); return (x - 10) / (w - 20) * span; }
+    function drawTimeline() {
+        var wh = resize(tl, tctx), w = wh[0], h = wh[1];
+        tctx.fillStyle = '#0d1013'; tctx.fillRect(0, 0, w, h);
+        if (!S) return;
+        var c = S.card, y = h - 18;
+        tctx.fillStyle = '#2a3038'; tctx.fillRect(10, y - 1, w - 20, 2);
+        var prev = 0;
+        c.aim.forEach(function (r) {                       /* fire presses: small dots at each press */
+            if (r[7] && !prev) { tctx.fillStyle = '#c8ccd2'; tctx.fillRect(tlX(r[0], w) - 1, y + 5, 2, 2); }
+            prev = r[7];
+        });
+        c.bullets.forEach(function (b) {
+            tctx.fillStyle = b.hit === 'enemy' ? C.green : C.red;
+            tctx.fillRect(tlX(b.t, w) - 0.5, y - 8, 1.5, 7);
+        });
+        tctx.font = '11px system-ui, sans-serif';
+        c.reports.forEach(function (r) {
+            var x = tlX(r.t, w);
+            tctx.fillStyle = C.yellow; tctx.fillRect(x - 1, y - 30, 2, 29);
+            tctx.fillText(r.test, x + 4, y - 22);
+        });
+        var fx = tlX(S.frame.t, w);
+        tctx.fillStyle = C.white; tctx.beginPath(); tctx.moveTo(fx - 5, h - 2); tctx.lineTo(fx + 5, h - 2); tctx.lineTo(fx, h - 9); tctx.fill();
+        var cx = tlX(S.t, w);
+        tctx.fillStyle = C.blue; tctx.fillRect(cx - 1, 2, 2, h - 4);
+        tctx.fillStyle = C.grey; tctx.fillText('-' + (S.frame.t / 1000).toFixed(1) + ' s', 10, 12);
+        var endT = (c.header.window_ms || 0) - S.frame.t;
+        var et = '+' + (endT / 1000).toFixed(1) + ' s';
+        tctx.fillText(et, w - 10 - tctx.measureText(et).width, 12);
+    }
+    var tlDrag = false;
+    function tlSet(e) {
+        if (!S) return;
+        var rect = tl.getBoundingClientRect();
+        setT(R.nearestStep(S.steps, tlT(e.clientX - rect.left, rect.width)));
+    }
+    tl.addEventListener('mousedown', function (e) { tlDrag = true; stop(); tlSet(e); });
+    window.addEventListener('mousemove', function (e) { if (tlDrag) tlSet(e); });
+    window.addEventListener('mouseup', function () { tlDrag = false; });
+
+    /* ---------------- time control ---------------- */
+    function setT(t) { if (!S) return; S.t = t; draw(); }
+    function step(d) {
+        if (!S) return;
+        stop();
+        var s = S.steps, i, to = S.t;          /* → the first stop after now, ← the last stop before now */
+        if (d > 0) { for (i = 0; i < s.length; i++) if (s[i] > S.t) { to = s[i]; break; } }
+        else { for (i = s.length - 1; i >= 0; i--) if (s[i] < S.t) { to = s[i]; break; } }
+        setT(to);
+    }
+    function stop() { playing = false; $('bPlay').textContent = 'Play'; }
+    function play() {
+        if (!S) return;
+        var end = S.card.header.window_ms || S.steps[S.steps.length - 1];
+        if (S.t >= end) S.t = 0;
+        playing = true; $('bPlay').textContent = 'Pause'; lastNow = performance.now();
+        requestAnimationFrame(tick);
+    }
+    function tick(now) {
+        if (!playing || !S) return;
+        var end = S.card.header.window_ms || S.steps[S.steps.length - 1];
+        S.t = Math.min(end, S.t + (now - lastNow) * speed);
+        lastNow = now;
+        draw();
+        if (S.t >= end) { stop(); return; }
+        requestAnimationFrame(tick);
+    }
+    $('bPlay').onclick = function () { if (playing) stop(); else play(); };
+    $('bPrev').onclick = function () { step(-1); };
+    $('bNext').onclick = function () { step(1); };
+    $('bHome').onclick = function () { if (S) { stop(); setT(S.frame.t); } };
+    Array.prototype.forEach.call(document.querySelectorAll('.spd'), function (b) {
+        b.onclick = function () {
+            speed = parseFloat(b.getAttribute('data-s'));
+            Array.prototype.forEach.call(document.querySelectorAll('.spd'), function (x) { x.classList.toggle('on', x === b); });
+        };
+    });
+    $('bEyes').onclick = function () { if (S) { S.mode = 'eyes'; S.zoom = S.zoom0; draw(); } };
+    $('bReset').onclick = function () { if (S) { stop(); S.mode = 'eyes'; S.zoom = S.zoom0; S.orbit = null; S.t = S.frame.t; draw(); } };
+    document.addEventListener('keydown', function (e) {
+        if (!S || e.target.tagName === 'INPUT') return;
+        if (e.key === 'ArrowLeft') { step(-1); e.preventDefault(); }
+        else if (e.key === 'ArrowRight') { step(1); e.preventDefault(); }
+        else if (e.key === ' ') { if (playing) stop(); else play(); e.preventDefault(); }
+        else if (e.key === 'Home') { stop(); setT(S.frame.t); e.preventDefault(); }
+    });
+
+    /* ---------------- orbit: drag rotates, wheel dollies, right / shift drag pans ---------------- */
+    var drag = null;
+    cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    cv.addEventListener('mousedown', function (e) {
+        if (!S) return;
+        if (S.mode === 'eyes') { S.orbit = orbitFrom(camera()); S.mode = 'orbit'; }
+        drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey };
+        cv.style.cursor = 'grabbing';
+    });
+    window.addEventListener('mousemove', function (e) {
+        if (!drag || !S) return;
+        var dx = e.clientX - drag.x, dy = e.clientY - drag.y, o = S.orbit;
+        drag.x = e.clientX; drag.y = e.clientY;
+        if (drag.pan) {
+            var b = basis(R.fwd(o.pitch, o.yaw)), k = o.dist * 0.0015;
+            o.focus = R.add(o.focus, R.add(R.scale(b.r, -dx * k), R.scale(b.u, dy * k)));
+        } else {
+            o.yaw -= dx * 0.3;
+            o.pitch = Math.max(-89, Math.min(89, o.pitch + dy * 0.3));
+        }
+        draw();
+    });
+    window.addEventListener('mouseup', function () { drag = null; cv.style.cursor = 'grab'; });
+    cv.addEventListener('wheel', function (e) {
+        if (!S) return;
+        e.preventDefault();
+        if (S.mode === 'eyes') S.zoom = Math.max(1, Math.min(40, S.zoom * Math.exp(-e.deltaY * 0.001)));
+        else S.orbit.dist = Math.max(10, Math.min(20000, S.orbit.dist * Math.exp(e.deltaY * 0.001)));
+        draw();
+    }, { passive: false });
+    window.addEventListener('resize', function () { draw(); });
+
+    /* ---------------- panel (textContent only) ---------------- */
+    function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+    function table(rows) {
+        var tb = el('table');
+        rows.forEach(function (r) { var tr = el('tr'); tr.appendChild(el('td', r[0])); var td = el('td', r[1]); if (r[2]) td.id = r[2]; tr.appendChild(td); tb.appendChild(tr); });
+        return tb;
+    }
+    function ms(d) { return (d > 0 ? '+' : d < 0 ? '-' : '±') + Math.abs(Math.round(d)) + ' ms'; }
+    function buildPanel() {
+        var p = $('panel'), c = S.card, h = c.header;
+        p.textContent = '';
+        var notes = S.notices.slice(), on = R.openingNote(c, S.frame);
+        if (on) notes.push(on);
+        if (notes.length) { p.appendChild(el('h3', 'Notices')); notes.forEach(function (n) { p.appendChild(el('div', n, 'notice')); }); }
+
+        p.appendChild(el('h3', 'Card'));
+        var tgt = c.reports.length ? c.reports[0].target : null;
+        var rows = [
+            ['map', String(h.map == null ? '-' : h.map) + (h.port ? '  (port ' + h.port + ')' : '')],
+            ['when', String(h.when || '-') + (h.level ? '  (level ' + h.level + ')' : '')],
+            ['player', R.plainName(h.name) + '  ' + (h.person || '')],
+            ['target', R.plainName(h.target_name) + '  ' + (h.target_person || '')],
+            ['demo', String(h.demo || '-') + (h.demo_time && h.demo_time !== '-' ? '  at ' + h.demo_time : '')],
+            ['label', String(h.label || '-') + (h.cut ? '  (' + h.cut + ')' : '')],
+            ['proof', h.proof ? 'yes' : 'no']];
+        if (c.outline && tgt != null && c.outline.victim !== tgt) rows.push(['outline', 'outline is of victim slot ' + c.outline.victim]);
+        p.appendChild(table(rows));
+
+        if (c.reports.length) {
+            p.appendChild(el('h3', 'Reports'));
+            p.appendChild(table(c.reports.map(function (r) { return [String(r.test), String(r.value) + '   ' + ms(r.t - S.frame.t)]; })));
+            if (h.more_reports) p.appendChild(el('div', h.more_reports + ' more reports were not stored', 'notice'));
+        }
+
+        if (c.shot || S.flagged.length) {
+            p.appendChild(el('h3', 'Shot'));
+            var sr = [];
+            if (c.shot) {
+                sr.push(['hit part', R.hitName(c.shot.part) + (R.partGroup(c.shot.part) >= 0 ? '  (' + R.groupName(R.partGroup(c.shot.part)) + ')' : '')]);
+                sr.push(['margin', String(c.shot.margin) + ' deg']);
+                sr.push(['spread', String(c.shot.spread) + ' deg']);
+                sr.push(['self-check', String(c.shot.selfcheck)]);
+                if (c.outline && !S.onFrame && S.proof)
+                    sr.push(['note', 'hit part, margin, spread and P are from the ' + S.proof.test + ' report at ' +
+                        ms(S.proof.t - S.frame.t) + ', not from the outline frame']);
+            }
+            if (S.flagged.length) {
+                sr.push(['bullets at frame', S.flagged.length + (S.flagged.length > 1 ? ' (pellets)' : '')]);
+                var cr = S.cross.map(function (x) {
+                    if (!x) return 'no crossing';
+                    if (x.text) return x.text;                          /* part 4b: the exact shape's verdict */
+                    return x.parts.length > 1 ? x.part + ' (inside ' + x.parts.join(' + ') + ')' : x.part;
+                });
+                sr.push(['crosses outline', c.outline ? cr.join(', ') : '-']);
+            }
+            var pv = R.pVerdict(c);
+            if (pv) sr.push(['screen view', pv]);
+            if (R.hasShape(c.outline)) sr.push(['outline', 'exact outline from his eye, rows 1 unit apart' + (c.outline.shape.capped ? ' (some rows capped)' : '')]);
+            else if (c.outline) sr.push(['outline', 'rectangles around each part (older card)']);
+            p.appendChild(table(sr));
+        }
+
+        p.appendChild(el('h3', 'Current command'));
+        p.appendChild(table([['time', '', 'v_dt'], ['pitch / yaw', '', 'v_ang'], ['turn', '', 'v_turn'], ['fire / ADS', '', 'v_fire'],
+            ['stance (view height)', '', 'v_st'], ['weapon', '', 'v_wp'], ['from target', '', 'v_off'], ['draw', '', 'v_ms']]));
+        var k = el('div', null, 'keys');
+        k.textContent = '← / → one command   Space play / pause   Home opening frame   drag rotate   wheel zoom   right-drag pan.  ' +
+            'Green = hit, red = miss, blue = his screen view (P), dashed white = shot angles (S), faint blue = after the shot (A), ' +
+            'white dot = where the bullet crosses the outline plane.';
+        p.appendChild(k);
+    }
+    function setv(id, s) { var e = $(id); if (e) e.textContent = s; }
+    function updateNow() {
+        var ri = R.rowInfo(S.card, S.t), off = R.offsetAt(S.card, S.t);
+        setv('v_dt', ms(S.t - S.frame.t) + (S.t === S.frame.t ? '  (opening frame)' : ''));
+        if (ri) {
+            setv('v_ang', ri.pitch.toFixed(2) + ' / ' + ri.yaw.toFixed(2));
+            setv('v_turn', ri.turn.toFixed(2) + ' deg');
+            setv('v_fire', (ri.fire ? 'fire' : '-') + ' / ' + Math.round(ri.ads * 100) + ' %');
+            setv('v_st', String(ri.stance));
+            setv('v_wp', String(ri.weapon));
+        } else ['v_ang', 'v_turn', 'v_fire', 'v_st', 'v_wp'].forEach(function (id) { setv(id, '-'); });
+        setv('v_off', off ? off.deg.toFixed(2) + '° from ' + off.to + (off.view === 'P' ? ' (screen view P)' : '') : '-');
+        setv('v_ms', S.drawMs != null ? S.drawMs.toFixed(1) + ' ms' : '');
+    }
+
+    draw();
+})();
+</script>
+</body>
+</html>

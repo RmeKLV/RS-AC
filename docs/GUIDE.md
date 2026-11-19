@@ -4,11 +4,117 @@ A server-side anti-cheat for the RS sniper server. It does **not** touch players
 It watches what every player's game sends to the server, looks for aim that **no human hand can produce**, and
 privately tells admins. It never bans and never kicks: **a person always makes the decision.**
 
-> Status (2026-11-15): v2.1. The VPS ran v1.1 in shadow mode first; this guide describes v2.1.
+> Status (2026-11-15): v2.3. The VPS ran v1.1 in shadow mode first; this guide describes v2.3.
 > New in v2.0: the plugin sees **where every bullet really goes** (section 2c), new admin test tools that draw
 > the real hitboxes and every bullet in your game, and a record of which client each player runs (section 2d).
 > New in v2.1: the plugin checks every player's program + DLL list by itself and flags cheat tools, odd DLL places,
 > rare and mid-game DLLs (section 2d, "Smarter lists").
+> New in v2.2: every hit the plugin traces is checked against the damage the game really dealt (**self-check**,
+> section 2c): a shot the game does not confirm can never raise an alert. The drawing tools now show the exact
+> hitboxes each bullet was tested against, frozen at the shot (exact on running players too).
+> New in v2.3: **who is who** - one person record per real player with every Steam ID, CoD4X player ID and name
+> he was seen with, **one folder per player** with everything odd about him, and a **plugin health log** that
+> notices when an update silently breaks something (section 4b).
+> New in v2.3 part 3: **`rsac`** - one command for admins that shows what matters and what to type next (section 0).
+
+---
+
+## 0. For new admins: type `rsac`
+
+You do not need to learn the rest of this guide to use RS-AC. In the server console or by rcon, type **`rsac`**.
+It tells you whether the anti-cheat is working, who looks suspicious right now, and who is on watch. Every screen
+ends with **Next:** - the exact commands to type from there.
+
+`<player>` is a **slot number**, **part of his name** (`rsac bob`; colours and capital letters do not matter),
+or his person id `P28960-000017` (from `rsac find`). If a name fits two players, `rsac` lists both with their slot.
+
+| Type | What happens |
+|---|---|
+| `rsac` | overview: mode, alerts on/off, health, players on WATCH, players with signs |
+| `rsac <player>` | one player in plain words: verdict, watch, live tests, signs, history, DLLs, his folder |
+| `rsac find <text>` | everyone ever seen with `<text>` in a name, also players who left (old names too) |
+| `rsac watch <player> [days]` | watch him: a demo + screenshot every map and shot cards (7 days, or the days you give). Works for players who left too: recording starts when he joins again |
+| `rsac watch <player> off` | stop watching. His old signs stop counting - only **new** signs can start a watch again |
+| `rsac legit <player>` | you watched his demo, he is fine (same as `aimlog_clear`) |
+| `rsac cheater <player>` | you watched his demo, he cheats: watched every map for good, admins told when he joins |
+| `rsac undo <player>` | remove a legit / cheater verdict |
+| `rsac health` | is every part of the plugin working (bullet hook, hitbox trace, DLL lists, disk, write errors) |
+| `rsac alerts on` / `off` | admins in game get private messages / only log everything (shadow mode) |
+| `rsac mode live` / `test` / `watch` | real server, test server, or check only players on watch (below) |
+| `rsac key` / `rsac key set <key>` | the license key: state, server code, set the key wsad sent (section 0b) |
+| `rsac help` | all of the above, short |
+
+**Recipes**
+- *Someone complains about a player:* `rsac find <part of his name>` -> `rsac <slot or P-id>` -> if anything is
+  listed, `rsac watch <player>` and watch his next demo (in `demos/`, named in his folder's `events.log`).
+- *A player is on watch:* watch his demo, then `rsac legit <player>` or `rsac cheater <player>`.
+  A mistake? `rsac undo <player>`.
+- *A test server:* `rsac mode test` (bots are judged, the test tools are on, alerts on). Back: `rsac mode live`.
+- *Check only one suspect (less server load):* `rsac mode watch`, then `rsac watch <player>`. Back: `rsac mode live`.
+
+**`rs_ac_mode`** (`set rs_ac_mode live` in server.cfg, or `rsac mode ...`). Changing the mode sets these once:
+
+| Setting | live | test | watch |
+|---|---|---|---|
+| `rs_ac`, `rs_ac_record`, `rs_ac_modules` | 1 | 1 | 1 |
+| `rs_ac_bots`, `rs_ac_idtest`, `rs_ac_modtest`, `rs_ac_drawtools`, `rs_ac_hbdebug` | 0 | 1 | 0 |
+| `rs_ac_hbplant`, `rs_aimlog_full`, `rs_ac_learn_testday` | off | not changed | off |
+| `rs_ac_alerts` | not changed | 1 | 1 |
+| `rs_ac_only_watched` | 0 | 0 | 1 |
+
+After that, every single setting still works and wins (section 5). The mode last used is saved in
+`aimlog/plugin/mode_p<port>.txt`, so restarting with the same mode changes nothing you set by hand. Live never
+switches alerts on by itself: leaving shadow mode is your step (`rsac alerts on`). `rs_aimlog_full` changes from
+the next map.
+
+**Watch mode** (`rsac mode watch`): the anti-cheat runs **only for players on watch** (`rsac watch <player>`, marked
+cheaters, and watches the judge started earlier). Everyone else is only recognised (person id, names) - no aim
+recording, no tests, no DLL list, no demos. This saves server CPU (the map-end line in `aimlog/plugin/health.log`
+shows `plugin cpu ... ms` and `watch mode: N checked`). What you give up:
+- nobody new is flagged on his own - the judge only sees players you put on watch;
+- no normal-kill cards and no learning data, and the map's pre-aim baseline (`aimlog/maps.txt`) is not updated;
+- checks start the moment the watch starts, so his first shot card may hold less than 1 s of aim before the shot.
+Ending a watch (`rsac watch <player> off`) stops the checks at once; an open shot card is closed as `watch ended`.
+
+---
+
+## 0b. License key (v2.4)
+
+RS-AC runs its checks only with a **key from wsad** made for **this server** (its public IP + port). Without a
+valid key the server plays normally, RS-AC checks nothing and writes nothing (only a line in
+`aimlog/plugin/health.log`), and every command answers `no valid key - type rsac key`.
+
+**Getting a key (once):**
+1. Install RS-AC, start the server, type **`rsac key`**. It prints a line with a **server code**, for example
+   `RS-AC v2.4 build 3f9a1c | no key | server code: KUGE-AGBP-DREAR | send the server code to wsad | check 8KQ2`.
+2. Send that whole line to wsad. He sends back a key (one long line starting with `RSAC1-`).
+3. Type `rsac key set RSAC1-...` (or put `set rs_ac_key "RSAC1-..."` in server.cfg) and change map once.
+   `rsac key` now says `OK`.
+
+That is the only time you handle the key. Keys are permanent. If the server moves to a new IP, wsad moves the key; you change nothing.
+
+**What the server needs:** outgoing internet (https). At every map change RS-AC asks `api.ipify.org` /
+`checkip.amazonaws.com` / `one.one.one.one` for its public IP and downloads the signed key list from GitHub
+(`raw.githubusercontent.com`, `cdn.jsdelivr.net`, `rmeklv.github.io`). This takes about 1-2 s while the map loads,
+never during play. If the list cannot be downloaded for **7 days**, the anti-cheat stops until it can (admins are
+warned from day 5).
+
+**`rsac key` reasons** (send the line to wsad - the check code at the end shows him it was not edited):
+
+| Says | Means / what happens |
+|---|---|
+| `OK` | the key works |
+| `no key` | set the key wsad sent |
+| `typo in key (group N)` | the key was copied wrong: paste it again |
+| `wrong server` | the key is for another server (IP or port). Send wsad the code in the line |
+| `server IP changed` | your host gave the server a new IP: it keeps working **3 days**; send wsad the new code |
+| `subscription ends` / `ended` | an old monthly key (wsad makes only permanent keys now): ask wsad for a new key |
+| `cancelled` | wsad cancelled the key |
+| `no newer key list for N days` / `waiting for the first key list download` | the server cannot reach GitHub: check its outgoing internet |
+| `public IP not known` | the server cannot reach https at all: the host must allow outgoing internet |
+
+Admins see a chat line when they join if the key is OFF or something needs doing soon. The server's public
+status (what server browsers see) shows `rsac` = version, key ID and status, never the key itself.
 
 ---
 
@@ -26,7 +132,7 @@ Every test looks for the **impossible**, not for "better than average". Skill (g
 All tests work on real time (milliseconds), so a 60 fps and a 1000 fps player are judged the same way;
 thresholds scale with each player's time between commands.
 
-### Live tests -> instant alert (one clear moment is enough to look at the demo)
+### Live tests (v2.3 part 2b: only SILENTHB and NO-SPREAD are proof and alert at once - the rest are weak signs for the judge, section 4c)
 | Test | What it means | Why a human can't do it |
 |---|---|---|
 | **SILENT** aim | At the exact command of a shot the aim is off from both the command before and after, which agree with each other | A hand can't leave and come back within one frame |
@@ -79,6 +185,24 @@ New tests from this (each is decided at the command after the shot):
 | **NOSPREAD** (new) | The weapon had real spread (>= 0.75 deg), but the bullet still landed on his screen's crosshair (within 20% of the spread). This works because only the shot command was turned the other way by about the spread. A no-spread cheat does exactly this: it works out the server's random spread and turns that one command against it. A human's spread never cancels itself out. Hip fire only (scoped sniper spread is ~0) |
 
 These tests only look for the impossible. Normal good aim cannot trip them.
+
+### Self-check (v2.2): the plugin checks itself on every bullet
+
+The plugin traces each bullet itself and decides what it hit. The **game** then deals the real damage. Every
+enemy hit the plugin traced is checked against that damage:
+- **kill**: the game's victim and hit location must match a traced hit in the same server frame;
+- **damage**: right after the shot, a traced victim who is still alive must have lost health.
+
+Only a shot the game confirms can raise SILENTHB or NOSPREAD. If the plugin and the game ever disagree, the
+console prints `rs_aimlog: SELFCHECK <shooter> -> <victim>: <what differed> (that shot can never alert)` and
+`alerts.log` gets a line with `SELFCHECK` - **not** an alert about the player, it means "the tool and the game
+disagreed, tell wsad". `aimlog_stats` shows `self-check: N enemy hits checked, M mismatches` per player and
+`aimlog_shots` marks such shots `UNVERIFIED`.
+
+**Wallbangs:** the game's bullets go through some walls (penetration), the plugin's trace stops at the first
+wall. So when a bullet stops at a wall, the plugin follows the same line to the first body behind it. If the game
+kills that player, the kill is confirmed. If the wall stopped the bullet (cars, thick walls), nothing happened and
+that is not an error. Wallbang hits are never used by the silent-aim tests.
 
 ## 2d. Which client a player runs, DLL lists, screenshots (v2.0, researched + tested live 11-15)
 
@@ -161,20 +285,25 @@ cheater list fed after an alert gave BAD + ODD + PROXY + GAMEDLL + 3 NEW-AT-ALER
 - **Admins** are: the player / Steam IDs listed in `aimlog/admins.txt`, **or** anyone whose CoD4X admin power
   allows the command `aimlog_admin` (power 80+).
 - Messages (only when `rs_ac_alerts 1`):
-  - **Instant alert** to online admins, max one per suspect per 2 minutes:
-    `[RS-AC] PlayerX: WALLHACK 5.0 s hidden tracking (silent 0 snap 0 wall 1 lock 0) 14:02`
-  - **Digest** every 15 minutes (`rs_ac_digest_min`): suspects online with 2+ hits this visit.
+  - **Instant alert (proof only, v2.3 part 2b)** to online admins, max one per suspect per 2 minutes: a verified
+    silent-aim hit on the real hitbox, a verified no-spread shot, or a BAD program / DLL:
+    `[RS-AC] PlayerX: SILENT-AIM HIT (hitbox) 3.7 deg off the real hitbox (silent 1 snap 0 wall 0 lock 0) 14:02`
+  - **WATCH** (yellow, once when it starts or renews): `[RS-AC] PlayerX: WATCH - lock 6, wallhack 4 (10 pts, 2 kinds)`.
+    Weak signs (old silent test, snap, lock, wallhack tracking, pre-aim, odd / rare / new DLLs, form) never reach
+    chat on their own - section 4c.
+  - **Digest** every 15 minutes (`rs_ac_digest_min`): players online who are on watch or had a proof alert.
 - Every hit is written to `aimlog/alerts.log` (time, map, level time, name, player ID, steam ID, test, size,
   target) — the **evidence list**: an admin checks the demo at that moment before deciding anything.
 - `aimlog_top` (rcon) ranks players over all their games, any time.
-- **Known suspect joins** (v1.6, with `rs_ac_alerts 1`): when a player whose saved score is `rs_ac_join_sus` (5)
-  or more joins, online admins get `[RS-AC] known suspect: PlayerX slot 4 (sus 7.2: wall 12 s/h, in view 64 s/h,
-  ...)`, so someone can spectate him. An admin who joins gets the list of known suspects online.
-  A known suspect is also **recorded from his join** (`demos/RSAC_<map>_<name>_KNOWN_...`), every map until he leaves.
+- **A watched player joins** (v2.3 part 2b, with `rs_ac_alerts 1`): online admins get
+  `[RS-AC] PlayerX (slot 4) is on watch (lock 6, wallhack 4)`, so someone can spectate him. An admin who joins
+  gets the list of watched players online. A watched player is **recorded every map** with a screenshot
+  (`demos/RSAC_<map>_<name>_WATCH_...`). (The old "known suspect" note from raw alert counts is gone: five LOCKs
+  alone made someone an announced suspect.)
 - **Verdicts** (v1.7): after watching a demo an admin records the decision - `aimlog_clear <slot|id>` (legit:
-  no more known-suspect notes or demos, hidden in `aimlog_top`; live alerts still work) or
-  `aimlog_mark <slot|id> cheater` (announced and recorded whenever he joins). These labels are also the
-  training data for tuning the tests on real players.
+  watch ends and his old weak signs stop counting, hidden in `aimlog_top`; proof alerts still work) or
+  `aimlog_mark <slot|id> cheater` (permanent watch: announced and recorded whenever he joins, until cleared).
+  These labels are also the training data for tuning the tests on real players.
 - Planned later, only once proven: a private admin Discord channel (webhook).
 
 ## 3b. B3 safety (read this first, LeXuSXV)
@@ -213,7 +342,9 @@ itself at every map change (v1.3) - no cron, no Python needed.**
 | `aimlog/scores.txt` | per-player scores over all games (v1.5) | forever (~200 bytes per player) |
 | `aimlog/maps.txt` | per-map pre-aim baseline (v1.5) | forever (tiny) |
 | `aimlog/clients.log` | (v2.0) per visit: client version + protocol; every screenshot answer or no-answer; module-list summaries | forever (small) |
-| `aimlog/modules/<steam id>.txt` | his latest process + game module list with flags (section 2d; file name = steam id, else player id) - admin-only, private data | overwritten per list |
+| `aimlog/modules/<steam id>.txt` | (before v2.3) his process + game module list; v2.3 writes `players/<folder>/modules/list.txt` instead (section 4b) - admin-only, private data | read only |
+| `aimlog/players/` | (v2.3) persons, player folders, `scores2.txt` (the scores per person), salt, merges (section 4b) | forever (unmarked folders 90 days) |
+| `aimlog/plugin/health.log` | (v2.3) self-test + counters + warnings per map (section 4b) | last 5000 lines |
 | `aimlog/modrules.txt` | (v2.1) bad / ok / proxy rules for the lists (section 2d) | you edit it |
 | `aimlog/modules_db.txt` | (v2.1) how many players have each program / DLL (RARE) | grows, max 8192 items |
 | `aimlog/modflags.log` | (v2.1) every list flag: BAD, ODD, PROXY, GAMEDLL, RARE, NEW, NEW-AT-ALERT | forever (small) |
@@ -224,10 +355,382 @@ files with one. Files written in the last 10 minutes are never touched. Rough si
 10-minute map; a suspect demo ~1 MB per minute. `alerts.log`, `scores.txt`, `maps.txt`, `admins.txt` and
 anything that is not `aim_*` / `demo_*` / `RSAC_*` are never deleted.
 
+## 4b. Who is who, player folders, health log (v2.3)
+
+**One person per real player.** Most CoD4X players have no Steam, and a player who resets his CoD4X ID used to
+become a new player with a clean history. Now every player gets a permanent **person ID** like `P28960-000042`
+(the server port + a number, never reused) and one line in `aimlog/players/index.txt` with every Steam ID,
+CoD4X player ID, GUID and name he was seen with.
+
+- **Linked automatically (hard proof):** the same Steam ID, or the same CoD4X player ID (both checked by the
+  server when he connects). When his Steam ID points to one person and his player ID to another, the two become
+  one person - **except** when both already have different Steam IDs: a CoD4X player ID belongs to a game
+  install, not a person (two brothers on one PC, a gaming cafe), so that case is only a suggestion.
+- **Only suggested (an admin decides):** the same IP, the same IP network (/24), the same Windows user folder or
+  game folder (from his DLL list), the same GUID, the same name. `aimlog_person` shows
+  `PROBABLY THE SAME AS P28960-000017 (ip+pc)`. `aimlog_link <a> <b>` makes them one person (final; both full
+  records are kept in `aimlog/players/merges.log`), `aimlog_unlink <a> <b>` says "not the same" for good.
+- **Merges and verdicts:** a cheater verdict always survives a merge; "cleared" survives only if every part was
+  cleared (otherwise no verdict, and his `events.log` says why).
+- **No raw IP is ever written.** The plugin keeps his IP in memory while he is connected; files only hold a
+  salted fingerprint (`aimlog/players/salt.txt`, random per install - keep it private; if it is lost, old
+  fingerprints just stop matching). PC paths are fingerprinted the same way.
+
+**One folder per person:** `aimlog/players/P28960-000042_PlayerX/` (renamed when his name changes; the plugin
+finds it by the ID):
+
+| File | What |
+|---|---|
+| `summary.txt` | every ID and name, first / last seen, verdict, alert counts, suggested links, his last 10 odd moments |
+| `events.log` | one line per odd moment: date time;map;level time;test;value;step;target;**demo file + time into it**; DLL-list flags; self-check reports; merges |
+| `modules/list.txt` | his latest program + DLL list (was `aimlog/modules/<id>.txt`) |
+| `modules/from_P...txt` | lists of a person merged into him |
+
+A merged person's folder becomes `P..._MERGED_INTO_P...` with a `note.txt`. Folders of players with no alerts,
+no flags and no verdict are removed after 90 days without a visit (they can be rebuilt from `index.txt`);
+folders with anything odd are never removed. `players/` counts toward `rs_ac_max_mb`.
+
+**Moving the old data (once, automatic):** the first start of v2.3 reads `scores.txt`, `aimlog/modules/` and
+`alerts.log` and builds the persons, `players/scores2.txt` (the scores, now per person), the DLL lists and each
+person's `events.log` from them. **The old files are only read, never changed** - going back to v2.2 just
+works. `aimlog/players/MIGRATED.txt` says what was moved.
+
+**Several servers can share one `aimlog/`:** person IDs carry the port, `index.txt` is re-read just before
+every write and each change is appended to `players/changes.log` first.
+
+**Plugin health log `aimlog/plugin/health.log`** (kept, cut to the last 5000 lines):
+- at every map start a self-test: bullet hook installed, antilag + hitbox trace found, module-list reader,
+  screenshot folder, server + plugin version, persons loaded, salt present;
+- at every map end the counters: players, kills, bullets traced, enemy hits, self-check mismatches, draw lines
+  dropped, module lists requested / received / broken, screenshots requested / received, file write errors;
+- `WARNING` lines when something went quiet: bullets traced 0 but kills > 0 (an engine update broke the hook?),
+  module lists requested but none received, any self-check mismatch, a file that could not be written, a hook
+  that should be there but is not. Online admins get one chat line per map: `[RS-AC] plugin warning: ...`.
+
+Test servers only: `set rs_ac_idtest 1` gives bots person records too (for testing linking and folders).
+
 Recording format: 36-byte records — MAP, CMD (angles, fire, ADS, position, eye height), KILL (hit location),
 NAME, ID (player + Steam ID), VIS (who can see whom), ALERT, TEAM. Full layout at the top of `main.c`.
 
-## 5. Settings and commands
+## 4c. Witnesses and the judge: proof, weak signs, WATCH (v2.3 part 2b)
+
+Every test is a **witness** that reports what it saw to one **judge** per person (`src/judge.inc.c`).
+
+- **Proof** - alerts admins at once, and puts him on watch: a verified **SILENTHB** hit, a verified **NOSPREAD**
+  shot, a **BAD** program / DLL. Fixed in the code: `judge.txt` cannot turn anything else into proof.
+- **Weak signs** - points, never an alert alone: the old command-based SILENT test, SNAP, LOCK, WALLHACK tracking,
+  pre-aim at reveals (this map's z above `preaim_z`, with at least `preaim_min` silent-enemy reveals), ODD / RARE /
+  NEW / NEW-AT-ALERT DLLs (once per DLL per person), an unknown module, and the **form witness**.
+- **WATCH** starts when the points reach `watch_points` on one map (or `watch_points_day` in 24 h) **and** at least
+  `watch_kinds` (never below 2) **different** kinds gave points. One kind alone can never put anyone on watch, however
+  many readings it has; each kind adds at most `cap_<kind>` (2x its points) per map.
+- While watched (`watch_days`, 7): a quiet demo + screenshot every map, `WATCH ...` in his `summary.txt`, in
+  `aimlog_stats` and the join note, and one yellow chat line when watch starts or renews (never twice a map).
+- `aimlog_clear` ends watch and wipes the slate (a `clear` line in his `judge.log`; older lines stop counting).
+  `aimlog_mark cheater` = permanent watch until cleared.
+- **Form witness** (`src/form.inc.c`): per map (5+ kills) one line in his `form.txt` - kills, deaths, headshots,
+  bullets, enemy hits, median kill distance, median time to kill, ADS / quick-ADS / hip kills. Compared with his
+  own last 30 maps (median + MAD): a sudden jump on 2+ of K/D, HS%, accuracy, distance, time to kill, or "too
+  steady" over 10 maps (HS% and accuracy barely move while both are high) is a weak sign.
+- **Bots** never trigger the old command-based tests (SILENT / SNAP / LOCK / WALLHACK read the 50 ms bot turn steps
+  as aim), whatever `rs_ac_bots` says. The shot tests still run on them (planted shots on test servers).
+- **Impossible kill** (health log only, never about a player): a bullet kill through a surface the engine marks
+  not penetrable (`SURF_NOPENETRATE`), or any wallbang kill while `bullet_penetrationEnabled` is 0 ->
+  `IMPOSSIBLE-KILL ...` in `aimlog/plugin/health.log`. The first 20 wallbang kills per map are logged with their
+  surface, so real maps can be checked.
+
+Files: `aimlog/judge.txt` (the points, created with comments at the first start; edits apply from the next map),
+and in each player folder `judge.log` (every report: time;map;kind;points;text), `watch.txt` (until;since;reasons),
+`form.txt`.
+
+`judge.txt` keys (defaults): `watch_points 10`, `watch_points_day 20`, `watch_kinds 2`, `watch_days 7`, `silent 3`,
+`snap 2`, `lock 3`, `wallhack 4`, `preaim 4`, `dll_odd 3`, `dll_rare 1`, `dll_new 2`, `dll_newalert 4`, `form 3`,
+`cap_<kind> N`, `preaim_z 3`, `preaim_min 8`, `form_steady_mad 3`, `form_steady_hs 40`, `form_steady_acc 35`,
+`autowall 0`, `cover 0`, `autowall_z 3`, `autowall_min 5`, `cover_z 3`, `cover_min 20` (part 5a, section 4f).
+Unknown or bad lines keep the default and are listed in the health log. Part 2d's learned weights will replace
+these numbers.
+
+## 4d. Shot cards (v2.3 part 2c)
+
+A **shot card** is one small text file (JSON) per flagged moment. It holds everything needed to decide **both**
+"is this a cheater?" and "did a test fire on a normal player?". The suspect demo starts **at** the alert, so the
+flagged moment itself is often only in the card.
+
+**When a card is written**
+- **Every test report** (SILENTHB, NOSPREAD, SILENT, SNAP, LOCK, WALLHACK, TEST) writes one card. Pre-aim, form and
+  DLL signs have no single moment, so they get none.
+- **A spray is one card.** A report that comes while his card is still open joins it (`reports` list).
+- **Normal cards:** a few ordinary bullet kills per map by players with no judge points, no watch and no cheater
+  verdict. The pick is random over the whole map, one per player. They are kept to hold up next to a flagged card.
+  They are labelled `unflagged`, never "clean". If that player is flagged later in the map, his normal card is
+  deleted at map end. Bots never get one, except with `rs_ac_idtest 1`.
+
+**Where**
+- **Flagged:** `aimlog/players/<his folder>/shots/<demo name><time in demo>_<TEST>.json`. Without a demo, the name
+  is `<map>_<date-time>_p<port>_<TEST>.json` instead. His `events.log` line for that moment ends with
+  `card <path>`. That line can also say `card ... (joined)`, or `card dropped (cap | full | busy | no person)`.
+- **Normal:** `aimlog/shots/normal/<map>_<date>_<level time>_<person>.json`.
+
+**What is inside** (opens in Notepad; one aim row per line)
+- `header`:
+  - server port, map, date, level time;
+  - his person ID and name; the target's person ID and name;
+  - the demo, and the time into it;
+  - `label` (`flagged` / `unflagged`), `proof`, `cut`;
+  - `t0`: the window start. **Every other time in the card is in ms after `t0`.**
+- `reports`: each test, its value, its time and the target slot.
+- `shot`: for SILENTHB / NOSPREAD only.
+  - the screen view before the shot (`P`), the shot command (`S`), the real bullet with spread (`B`) and the view
+    after (`A`);
+  - margin and spread;
+  - `selfcheck` (`ok`, or the mismatch).
+- `outline`: the target's hitbox per body part, as 4 corners in world units. It is taken at the bullet's own
+  moment, antilag included. `none` when no outline was taken.
+  - Each part is a **flat rectangle**: the part's outline as seen from the shooter's eye, in one plane through the
+    target. It is exact from his eye, but it is not a 3D box.
+  - `shape` (part 4b): each part's **exact outline** on that plane: the plane (`c`, `right`, `up`), then `rows`
+    1 unit apart, each `[v, [u0, u1, part], ...]`.
+    - Every edge is found by the engine's own hit test, from the bullet's start at the bullet's moment, to about
+      0.05 units.
+    - Along a row the scan samples every 2 units, so a part thinner than 2 units that pokes out between two
+      samples can be missed.
+    - It is skipped (rectangles only) when the first scan already took over 7 ms. The health log counts these as
+      `shape skipped N`.
+  - Cards use a fast scan (2-5 ms). A body part thinner than 2 units can be missing.
+  - `aimlog_showshots` still draws the full scan.
+- `bullets`: every bullet he fired in the window: start, direction, impact, `enemy` / `other` / `miss`, and the
+  part hit.
+  - On the Windows build this is a note instead: no bullet hook there.
+- `aim` and `target_aim`: one row per command, from 1 s before the moment to 1 s after the last report. WALLHACK /
+  LOCK include their span. A card is at most 6 s: a report that would make it longer closes it and opens a new
+  card.
+  - Row: `[t, pitch, yaw, ads, x, y, z, fire, eye height, weapon]`.
+  - Full rate within 1 s of a report, one row per 20 ms elsewhere.
+- `cut`: empty when the window finished normally. Otherwise:
+  - `left`: he disconnected;
+  - `map end`;
+  - `no rows`: dead or spectating.
+
+**How long cards stay** (wsad: "14 days, proof kept")
+- Cards that only hold weak signs: `rs_ac_keep_alert_days` (14).
+- Cards with a proof report (SILENTHB / NOSPREAD), and all cards of a player on watch or with the cheater verdict:
+  kept as long as his folder.
+- Normal cards: `rs_ac_keep_days` (2).
+- **Cards never cause recordings or demos to be deleted.** Cards have their own share: 10 % of `rs_ac_max_mb`
+  (300 MB by default). When the cards fill it, no
+  new card is written (`card dropped (full)`, plus a health-log warning) until old cards are deleted.
+
+The health log's map line ends with `cards N dropped N failed N scan N ms`. It warns when reports came but no card
+was written or dropped.
+
+### Viewing a shot card (v2.3 part 4)
+
+`tools/viewer.html` opens one card in 3D on your own PC. It is one file with nothing to install and no internet;
+the card never leaves your PC.
+
+1. Copy the card (`.json`) from the server to your PC. Paths are above, or in his `events.log` line.
+2. Double-click `viewer.html` (Chrome, Edge or Firefox), then drop the card on the page or press **Open card**.
+3. **The opening view is the shot.**
+   - It looks along his screen view **P** at the frame of the bullet whose outline is in the card. The crosshair
+     is where his screen pointed.
+   - The view starts on that line, moved forward so the target is big enough. The wheel slides along the line; at
+     0 it is his eye.
+4. **Colours**, as in-game `aimlog_showshots`:
+   - green = bullet that hit, red = miss;
+   - blue = his screen view P, dashed white = the shot angles S, faint blue = his view after the shot A;
+   - orange = the target and his path; the part the bullet hit is yellow.
+5. **The white dot** is where the bullet crosses the outline's plane, and **the blue dot** is where his screen view P
+   crosses it (on the shot's own frame).
+   - Cards from part 4b on carry the **exact outline**, drawn as thin strips. The panel checks both dots against
+     it:
+     - `inside head`;
+     - `on the edge between head and neck`;
+     - `on the edge of the head`;
+     - `outside, at least 1.2 units from the head`;
+     - `screen view at least 3.2 units (0.40°) outside the head`.
+   - Between two rows 1 unit apart the true edge is unknown. A dot there is "on the edge", and every distance is a
+     minimum: the real gap can only be bigger.
+   - Older cards only have rectangles, which can overlap. The panel lists them all, and names the part the server
+     hit.
+   - This is the check, not the picture: the impact dot sits on the real body, not on the plane.
+6. **Keys and mouse:**
+   - ← / → step one command; **Space** plays (1x, 0.25x or 0.1x); **Home** goes back to the shot.
+   - Drag rotates around the target; wheel zooms; right-drag pans.
+   - **His eyes** goes back to his view; **Reset** restores the opening view.
+7. **What is not shown.**
+   - The outline exists only on its own frame. On every other frame the target is a grey line, `position only`.
+   - Orbiting shows the outline flat, because it is flat (see `outline` above).
+   - No walls: cards hold none.
+   - Windows-build cards have no bullets or outline. The viewer says so and shows the two paths.
+
+## 4e. Data for learning (v2.3 part 2d)
+
+Every threshold and every `judge.txt` point is a starting guess. To check them on real players, the plugin writes
+down the facts behind every decision it makes **or almost makes**, without names. wsad downloads the files and
+Claude improves the tool from them (thresholds, points, new tests, bug fixes).
+
+**The file**
+- One file per day and server: `aimlog/export/learn_<YYYY-MM-DD>_p<port>.txt` (server-local date). Two servers
+  sharing one `aimlog/` write two files.
+- One JSON object per line. Every line has `k` (its type) and `lt` (the level time in ms).
+- Each file stands on its own. Its first line (`day`) holds the format version, the port, whether bullets are
+  traced (0 on Windows), and every admin verdict (`[P-id, "cheater" | "legit"]`). A `cfg` line at every map
+  start holds the `judge.txt` values and every test line in force then.
+- Written from memory every 3 s, at map end and at `unloadplugin` / `quit`: never one file open per event.
+
+**Line types**
+| `k` | When | Holds |
+|---|---|---|
+| `day` | first line of the file | `v` 1, port, plugin version, `bullets`, `verdicts` |
+| `cfg` | every map start (and a new file) | judge points + caps, watch rule, pre-aim + form settings, `lock_ms`, `wh_sec`, each test's rule as text |
+| `map` | map start / end | map, players, bots; at the end the length and the health counters |
+| `kill` | every kill | attacker, victim, weapon, means of death, hit location, distance, `ads` (0 hip, 1 ADS, 2 quick), `ttk` ms (-1 unknown), bot / watch flags |
+| `shot` | every traced bullet (Linux) | `id`, person, weapon, ADS, spread, residual, `on` / `off` his hitbox (deg), hit kind + part, victim, distance |
+| `shotjudge` | one command after a judged shot | `shot` (its id), the SILENTHB / NOSPREAD inputs: margin, step, agree, offAfter (-1 = not measured), blip; `fired` 1 SILENTHB, 2 NOSPREAD |
+| `selfcheck` | a self-check mismatch | shooter, victim, why (no line = ok or not verified) |
+| `near` | a test's measure reached >= 50 % of its line without a report | test, value, line, `pct`, step (WALLHACK: episodes), target, `why` (below / agree / rest / hold / run end / episodes). One per LOCK run, one per WALLHACK episode |
+| `report` | every test report | test, value, the line it beat, step, target, `card` as `{map, level, n}` (or `null`) |
+| `judge` | every judge decision | `add` / `cap` / `watch_start` / `watch_renew` / `watch_end`, kind, points, text |
+| `form` | each per-map form row | K/D, HS %, accuracy, distance, time to kill, the counts, `witness` (1 = the form witness fired) |
+| `preaim` | map end, every player with reveals | reveals, good ones, expected, z |
+| `client` | the first module list of a map, and lists taken at an alert | client version, process + module counts, BAD / ODD / RARE / NEW / NEW-AT-ALERT **counts** |
+| `verdict` | `aimlog_mark` / `aimlog_clear` | person, new verdict |
+| `card` | every shot card written (flagged and normal) | the card's JSON on one line |
+| `health` | every health-log line | the text |
+| `cut` | the day file reached its cap | (once; later lines are counted as dropped) |
+
+**Privacy (by construction)**
+- Persons appear only as their record number `P<port>-<number>` (no personal data; an admin on the VPS looks one
+  up with `aimlog_person P...`). A bot without `rs_ac_idtest 1` is `bot<slot>`; a human whose record is not
+  loaded yet is `slot<slot>`.
+- **Never** in a day file: names, Steam IDs, CoD4X player IDs, GUIDs, IPs, DLL / process names or paths, chat.
+  Copied cards have `name`, `target_name` and `demo` set to `-` (demo names contain the player's name). A report
+  points at its card by map + level time instead. Judge texts of DLL kinds are `-`, `aimlog_testalert` texts are
+  `TEST`.
+- Players with no verdict are unknown, never "clean": the file only states verdicts that admins set.
+
+**Size and cleanup**
+- About 180 bytes per traced bullet, 150 per kill or near miss, 2-30 KB per card. A test server with 4 bots and a
+  planted cheat on every hit wrote ~350 KB in 4 minutes (73 % cards); a normal server writes far less (cards are
+  capped at 20 per player per map).
+- The export has its own share: **10 % of `rs_ac_max_mb`** (300 MB by default), on top of the cards' share. Day
+  files older than `rs_ac_learn_days` go at map load. Then the oldest go first until today has room again (as
+  much room as the biggest earlier day used, at least 1 MB, at most `rs_ac_learn_mb`). Today's file is never
+  deleted: when it is full anyway, it stops at a `cut` line, and the health log warns (`learn lines N dropped N`).
+- A day that goes past midnight during a map: the new file starts with `day`, `cfg` and a `map` line with
+  `ev` `continue` (checked every 3 s).
+- The export never causes recordings, demos or cards to be deleted.
+
+**Getting it (wsad)**: download only the days you do not have yet, one file at a time, from
+`/home/cod4x/.callofduty4/aimlog/export/`. Yesterday's file is complete; today's grows until midnight.
+`python3 tools/learn.py <day files...>` prints a first report (per map: kills, distance, time to kill, HS %,
+hits per bullet; per test: reports and near misses at 50 / 75 / 90 % of the line; verdicts; dropped lines).
+Bots are left out unless `--bots`.
+
+## 4f. Wall witnesses (v2.3 part 5a, record only)
+
+DMA cheats (a second PC reads the game memory and moves a real mouse) leave no DLL and draw nothing on the game
+screen, and screenshot cleaners hide internal wallhacks. None of them can hide **what the player shoots at**:
+
+- **Autowall**: a bullet reaches an enemy body through a wall while that enemy was hidden from the shooter. Split by:
+  never on his screen this life or seen earlier, heard (footsteps / gunfire) or silent, first bullet of a burst or
+  spraying. Confirmed wallbang kills are counted on their own.
+- **Cover**: a bullet stops on a wall while a hidden enemy stands within 48 units of the line behind it, even when
+  nothing is hit. Shots with a visible enemy within 150 units of the bullet line do not count (he shot at someone
+  he saw). Shotgun pellets count once per shot.
+- "Seen" = on his screen with a clear line (the visibility logger's 45 degree cone, about the edge of the screen).
+- Each player is compared with the **same map on the same server** (`aimlog/maps_wall.txt`, one row per
+  `map@port`, shared safely by several servers): the never-seen silent share of his autowall shots and the
+  never-seen silent share of his cover shots (near an enemy who was never on his screen this life and made no
+  sound - firing into cover where a target just ducked does not count), as a z. Suspects (watched, proof this
+  visit) and watch mode never feed the norm, nobody is compared with his own counts, and one player adds at most
+  25 % of a map's new counts.
+- "Heard" covers footsteps within 1500 units and any gunfire in the last 2 s. On small maps almost every enemy is
+  heard, so the never-seen silent numbers stay low there for everyone; the hidden counts (heard or not) are kept too.
+- Without the visibility logger (`rs_vislog 1`) the wall witnesses count nothing (no data must never read as
+  "everyone hidden").
+
+**Record only.** The judge kinds `autowall` and `cover` start at **0 points**: a z above `autowall_z` / `cover_z`
+(with at least `autowall_min` / `cover_min` shots) writes a 0-point line in his `judge.log` and never counts toward
+WATCH. Raise the points in `judge.txt` once real players' data shows where normal players sit.
+
+Where it shows:
+- `rsac <player>`: ` WALL     this map: autowall N (N hidden, N never-seen silent), cover N near (N never-seen silent) of N
+  (record only)`.
+- His `events.log`: `autowall kill (record only)` for a wallbang kill on a hidden, never-seen, silent enemy (no
+  demo is started, no card, no folder mark).
+- `aimlog/plugin/health.log` map end: `wall witness: N autowall shots, N cover eligible, N cover near, N ms`.
+- Learning export: a `wall` line per player per map and an `autowall_kill` line per kill on a hidden enemy;
+  `python3 tools/learn.py <day files>` prints `== wall witnesses (record only)` with the p50 / p90 / p99 per map.
+
+Also new in part 5a: the default module rules list `bad mayhembot*` (a public CoD4 cheat injected as
+`mayhembot.dll`). Existing installs keep their own `aimlog/modrules.txt`: add that line by hand.
+
+## 4g. Aim witnesses (v2.3 part 5b, record only)
+
+A mouse-moving cheat (DMA + KMBox) or a smooth internal aimbot still has to **aim**, and its aim looks different
+from a hand's. Part 5b records one **fight** per enemy that comes into a checked player's view (the visibility
+logger's 45 degree cone), until a kill, a death, the enemy out of sight for over 1 s, or 10 s. At most 4 fights per
+player are open at once (a nearer enemy replaces the farthest). Per fight:
+
+- **Reaction**: ms from the enemy appearing to the crosshair on his body, and to the first shot. Sight comes in
+  100 ms ticks, so every fight starts 0-100 ms late - the same for everyone. Not measured when the crosshair was
+  already within 5 degrees (that is pre-aim, its own witness).
+- **Aim path** (start to on-target + 300 ms): overshoot, corrections (the aim turning back along the line to the
+  target by 0.15 degrees or more - one mouse count never counts), straightness, when the peak speed comes in the
+  first movement, and **prop** (how closely the speed follows the remaining error - an aimbot that moves a fixed
+  share of the error every tick scores about 1.0, a hand starts slow while the error is largest). The movement is
+  spread over a fixed 8 ms time grid before speeds are read, so fps (30 to 1000) and the mouse's polling rate (125
+  or 1000 Hz) do not change these numbers (unit test `t_polling_fps`). The step-timing spread is not measured:
+  frame timing drives it.
+- **Aim point**: where on the enemy's body the first shot on target sits (height share of his body). Per map the
+  spread of those heights: an aimbot aims at the same height every time.
+- **Trigger**: ms from the crosshair entering the body (moving at 60 deg/s or more, fire up) to the shot.
+- **Lead side** (shot.inc.c, every hit where his screen was off the hitbox): was the crosshair **behind** the
+  enemy's sideways movement (lag - normal) or **ahead** of it (the silent-aim side)? Counted, never judged.
+- **Recoil** (Linux, every real bullet from the shot hook): how far the view lifts in the 150 ms after the shot.
+  Under 0.3 degrees = a no-kick bullet. A weapon switch in that window (qs / switch binds) is never counted. Per map
+  and weapon class with 10+ bullets: his **share** of no-kick bullets (`nokick`) against other players' shares -
+  a human pulls down and some presses fire no round, so about 15 % no-kick is normal; a no-recoil cheat is near 100 %.
+
+Every number is kept **per weapon class** (`sniper` = M40A3, R700, Barrett, Dragunov, M21; `auto` = other rifles,
+SMG, LMG; `other` = pistols, shotguns) and compared three ways. **Windows server build:** the weapon cannot be
+read, so fights are only exported (class -1), never compared or added to the norm. A round restart (S&D rounds)
+drops open fights; the map's numbers go on.
+1. **The server's players** (`aimlog/aim_norm.txt`, one histogram per number per `port@class`, shared safely by
+   several servers). Same rules as the wall norm: suspects, watch mode and rig cheat bots never feed it, nobody is
+   compared with his own fights, one player adds at most 25 %. A player's map median is compared with the
+   **other players' medians** (one per player and map with 15+ fights), so a player who is simply good stays inside
+   the spread of good players. Until a class has **500 fights** (`aim_norm_min`) and **20 player-maps**
+   (`aim_norm_players`) nothing is compared: `rsac` shows `norm learning: N / 500 fights, N / 20 players`.
+2. **His own past** (`aim.txt` in his folder, one line per map and class with 10+ fights): 2 or more numbers far
+   better than his own last 30 maps -> `aimjump`.
+3. **Bursts** (a cheat switched on for some fights only): 3 of his last 8 fights each robot-like in 2 of 3 groups
+   (reaction, path, trigger) while his map overall looks normal -> `aimburst` and an `events.log` line.
+
+**Record only.** The judge kinds `react`, `aimpath`, `aimpoint`, `trigger`, `aimjump`, `aimburst`, `recoil` start at
+**0 points** (judge.log lines only, never WATCH). judge.txt keys: `react_z`, `aimpath_z`, `aimpoint_z`, `trigger_z`, `recoil_z`
+(3), `aimjump_z` (3.5), `aim_min` (15 fights of one class on the map), `aim_norm_min` (500), `aim_norm_players` (20), `burst_n` (3),
+`burst_win` (8), `burst_score` (2).
+
+Where it shows:
+- `rsac <player>`: ` AIM      this map: N fights, reaction N ms (class), outside norm: <kinds> (record only)`.
+- `aimlog/plugin/health.log` map end: `aim witness: N fights, N capped, N bursts, N ms`.
+- Learning export: a `fight` line per fight and an `aim` line per player, class and map;
+  `python3 tools/learn.py <day files>` prints `== aim witnesses (record only)` with p1 / p50 / p99 per number.
+
+Test results (wsad on the test server, 2026-11-16, sniper mod):
+- **The server sees the kick**: a sniper shot lifts the view 6.9-8.9 degrees unscoped, 1.5-4.2 scoped, spread over
+  about 150 ms (mouse untouched). About 15 % of a human's shots lift under 0.3 degrees.
+- **Fake KMBox** (`tools/rig/kmfake.py`, test server only): at its default setting the aim point gave it away
+  (spread 0.024 against 0.085-0.137 for wsad); a humanised setting (0.3 degree jitter) was not caught by the aim
+  point. The aim path is read from the **last sub-movement** before on-target, because a DMA aimbot only pulls once
+  the hand has brought the crosshair close.
+- wsad's switch binds (qs, Mouse4 fire + weapon switch) looked normal.
+
+## 5. Detailed reference (older commands and single settings)
+
+New admins: `rsac` (section 0) covers normal work. Everything below still works and gives every number.
 
 **All of these work live by rcon** (`rcon set <dvar> <value>`), no restart, and also as `set ...` lines in
 `server.cfg`. A value set by rcon is lost at a server restart; put it in `server.cfg` to keep it.
@@ -241,6 +744,8 @@ NAME, ID (player + Steam ID), VIS (who can see whom), ALERT, TEAM. Full layout a
 | `rs_ac_demo` | 1 | suspect demos: a player's first alert in a map starts a server demo of him only |
 | `rs_ac_ss` | 1 | suspect screenshot at a player's first alert in a map (CoD4X `getss`) |
 | `rs_ac_clean` | 1 | the plugin's own cleanup at every map change (0 if a cron job does it instead) |
+| `rs_ac_cards` | 1 | shot cards (section 4d). 0 = none written. Read at map load |
+| `rs_ac_learn` | 1 | the learning export (section 4e). 0 = no day file written (old ones are still cleaned up). Read at map load |
 | `rs_vislog` | 0 | 1 = the GSC visibility logger runs (`crazy/_aclog.gsx`); needed for WALLHACK + the scores. Read at map load |
 | `sv_autodemorecord` | 0 | CoD4X built-in: demo of **every** player (~1 GB/hour). Not needed any more - suspect demos replace it |
 
@@ -251,10 +756,14 @@ NAME, ID (player + Steam ID), VIS (who can see whom), ALERT, TEAM. Full layout a
 | `rs_ac_wh_sec` | 5 | WALLHACK alert: seconds of hidden tracking per map (then every +10 s) |
 | `rs_ac_keep_days` | 2 | days to keep recordings / demos without an alert |
 | `rs_ac_keep_alert_days` | 14 | days to keep recordings / demos with an alert |
-| `rs_ac_max_mb` | 3000 | size cap for aimlog + demos together |
-| `rs_ac_top_min` | 10 | minutes alive before `aimlog_top` ranks a player (and before he can be a "known suspect") |
-| `rs_ac_join_sus` | 5 | saved score from which a joining player is announced to admins as a known suspect |
-| `rs_ac_joinnote` | 1 | 0 = no known-suspect notes (they also need `rs_ac_alerts 1`) |
+| `rs_ac_max_mb` | 3000 | size cap for aimlog + demos together. Shot cards get their own 10 % share of it and never cause deletions |
+| `rs_ac_cards_map` | 20 | flagged shot cards per player per map (more are counted as dropped). Read at map load |
+| `rs_ac_cards_normal` | 6 | normal kill cards per map (at most 8, one per player). Read at map load |
+| `rs_ac_learn_days` | 30 | days a learning day file is kept (section 4e). Read at map load |
+| `rs_ac_learn_mb` | 200 | cap per day file; never more than the export's share (10 % of `rs_ac_max_mb`). Read at map load |
+| `rs_ac_learn_testday` | (empty) | TEST ONLY: `YYYY-MM-DD` used as today's date for the day file (midnight test) - never on a live server |
+| `rs_ac_top_min` | 10 | minutes alive before `aimlog_top` ranks a player |
+| `rs_ac_joinnote` | 1 | 0 = no "is on watch" join notes (they also need `rs_ac_alerts 1`) |
 | `rs_ac_digest_min` | 15 | minutes between admin digests (only with `rs_ac_alerts 1`) |
 | `rs_aimlog_full` | 0 | 1 = record every command (tests only - big files). Read at map load |
 | `rs_ac_bots` | 0 | 1 = also judge bots (test rig only) |
@@ -263,7 +772,7 @@ NAME, ID (player + Steam ID), VIS (who can see whom), ALERT, TEAM. Full layout a
 | `rs_ac_modules_min` | 10 | minutes between list requests while he plays |
 | `rs_ac_mod_rare` | 2 | RARE = this many players or fewer have the item |
 | `rs_ac_mod_minplayers` | 30 | RARE only once this many players are recorded (before: numbers only) |
-| `rs_ac_modtest` | 0 | 1 = allow `aimlog_modtest` (test servers only) |
+| `rs_ac_modtest` | 0 | 1 = allow `aimlog_modules <slot> <file>` (test servers only) |
 | `rs_ac_drawtools` | 0 | 1 = allow `aimlog_showhb` / `aimlog_showshots` (test servers only) |
 | `rs_ac_drawtime` | 30 | how long the lines from `aimlog_showshots` stay on screen (engine units; raise it if they vanish too fast) |
 | `rs_ac_hbplant` | 0 | TEST ONLY: every verified kill becomes a planted silent shot turned this many degrees off (self-test of the hitbox chain) - never on a live server |
@@ -271,24 +780,32 @@ NAME, ID (player + Steam ID), VIS (who can see whom), ALERT, TEAM. Full layout a
 ### Console / rcon commands (need CoD4X admin power 80, or rcon)
 | Command | What it does |
 |---|---|
-| `aimlog_stats` | status (anti-cheat / recording / alerts), and per player: team, aim commands, silent/snap/wall/lock hits, hidden tracking this map, longest lock, pre-aim at reveal this map, `[admin]`, `[known suspect, sus X]`, `id` / `steam` / `guid` |
+| `aimlog_stats` | status (anti-cheat / recording / alerts), and per player: team, aim commands, silent/snap/wall/lock hits, hidden tracking this map, longest lock, pre-aim at reveal this map, `[admin]`, `[WATCH until ...: reasons]`, the judge's points (this map / 24 h), `id` / `steam` / `guid` |
 | `aimlog_top [N]` | the N (10) most suspicious players over **all games**: pre-aim at reveal (silent: hits/reveals and z vs. the same maps; audible), hidden tracking s/h, in view s/h, alerts S/N/W/L, IDs |
-| `aimlog_player <slot or id>` | one player's whole picture: every score explained, flick-shot timing, his last 5 alerts, his demos |
-| `aimlog_clear <slot or id>` | admin verdict: checked, legit (no more notes/demos, hidden in `aimlog_top`) |
-| `aimlog_mark <slot or id> cheater\|legit\|none` | admin verdict: cheater = announced + recorded whenever he joins; none = undo |
+| `aimlog_player <slot or id>` | one player's whole picture: every score explained, flick-shot timing, his last 5 odd moments (his `events.log`), his demos |
+| `aimlog_person <slot \| P-id \| steam id \| player id>` | (v2.3) who he is: person ID, every name / Steam ID / player ID, verdict, his folder, and **who he is probably the same as** (and why) |
+| `aimlog_link <slot \| P-id> <P-id>` | (v2.3) the two are one person: the second becomes part of the first (final; `players/merges.log` keeps both records) |
+| `aimlog_unlink <slot \| P-id> <P-id>` | (v2.3) not the same person: the suggestion goes for good |
+| `aimlog_clear <slot or id>` | admin verdict: checked, legit (watch ends, old weak signs stop counting, hidden in `aimlog_top`) |
+| `aimlog_mark <slot or id> cheater\|legit\|none` | admin verdict: cheater = permanent watch (announced + recorded whenever he joins); legit = as `aimlog_clear`; none = undo the verdict |
 | `aimlog_top all` | `aimlog_top` including cleared players |
-| `aimlog_hitbox <slot>` | (Linux server) the engine's bullet trace from that player's view right now: which player and hitbox part it hits, plus his checked kills (on the hitbox before the shot / off / not verifiable / scoped shots whose angles miss) |
+| `aimlog_hitbox <slot>` | (Linux server) the engine's bullet trace from that player's view right now: which player and hitbox part it hits, plus his checked kills (on the hitbox before the shot / off / not verifiable / scoped shots whose angles miss). `aimlog_hitbox <eye slot> <target slot>` (was `aimlog_hbcheck`): fast hitbox outline vs a brute-force scan |
 | `aimlog_shotlog <slot\|all\|off>` | (v2.0, Linux) one **server console** line per bullet: `shot wsad -> botb head \| 329 units \| spread 0.58 deg (scoped) \| screen OFF his hitbox by 0.26 deg`. A miss shows `MISS` |
 | `aimlog_shots <slot>` | (v2.0, Linux) his last 12 bullets: hit / miss, victim, hitbox part, distance, spread, screen on/off the hitbox; plus bullets, enemy hits, hits with the screen off the hitbox, no-spread shots, average hip-fire spread |
-| `aimlog_showhb <your slot> <slot\|all\|off>` | (v2.0, Linux, **test servers only**, needs `set rs_ac_drawtools 1`) draws the **real hitboxes** in your game, through walls: one box per body part (red head, orange neck, yellow torso, cyan arms, green legs), once a second, rewound to your time the way the server tests **your** shots. Tested 11-15: the CoD4X client draws the server's debug lines only with `developer 1`, which the RS mod blocks, and the scan costs the watcher ping (3 -> 12 ms). On the real server use `aimlog_shots` / `aimlog_shotlog` |
-| `aimlog_showshots <your slot> <slot\|all\|off>` | (v2.0, Linux, **test servers only**, needs `set rs_ac_drawtools 1` and `developer 1` in your client) draws every bullet of that player for you: **green** = hit, **red** = miss, **blue** = the same bullet fired from his screen view. On silent aim, green goes to the head and blue goes somewhere else |
+| `aimlog_showhb <your slot> <slot\|all\|off>` | (v2.2, Linux, **test servers only**, needs `set rs_ac_drawtools 1` and `developer 1` in your client) **freeze-frame**: at a shot of that player, draws the **exact hitboxes the bullet was tested against** (inside the bullet, antilag included), one outline per body part (red head, orange neck, yellow torso, cyan arms, green legs), edges found with the engine's own hit test to ~0.1 unit. The picture stays ~3 s while the player runs on, so it shows **that shot**, not where he is now. At most one per second (every drawn line is a network message; more made wsad stutter). On a miss it outlines the enemy nearest the bullet (within 5 deg). On the real server use `aimlog_shots` / `aimlog_shotlog` |
+| `aimlog_showshots <your slot> <slot\|all\|off>` | (v2.0, Linux, **test servers only**, needs `set rs_ac_drawtools 1` and `developer 1` in your client) draws every bullet of that player for you: **green** = hit, **red** = miss, **blue** = the same bullet fired from his screen view, plus the freeze-frame hitboxes (as `aimlog_showhb`). On silent aim, green goes to the head and blue goes somewhere else |
 | `aimlog_modules <slot\|id> [all]` | (v2.1) his flagged programs / DLLs, with how many players have each; `all` = the whole list |
 | `aimlog_modfind <text>` | (v2.1) every stored list containing `<text>` (who else has this DLL) |
-| `aimlog_modtest <slot> <file>` | (v2.1) test servers only (`rs_ac_modtest 1`): feed a saved list reply as that player's |
+| `aimlog_modules <slot> <file>` | (was `aimlog_modtest`) test servers only (`rs_ac_modtest 1`): feed a saved list reply as that player's |
 | `aimlog_client <slot> [ss\|modules]` | (v2.0) his client version (`xver`), protocol, userinfo, screenshots answered or not, and modules reported. `ss` requests a screenshot now, `modules` requests his DLL list with the corrected id (section 2d) |
 | `aimlog_clean` | run the cleanup now and print what it deleted and the folder size |
 | `aimlog_testalert <slot>` | a clearly marked **TEST** alert for that player through the real path (alerts.log, admin message if alerts on, suspect demo) - checks the chain, never a verdict |
+| `aimlog_testalert <slot> <kind> [text]` | (v2.3 part 2b, test servers) a weak sign of that kind (`silent snap wallhack lock preaim dll_odd dll_rare dll_new dll_newalert form`) for the judge, marked TEST in his `judge.log`. Proof kinds are refused |
 | `aimlog_admin` | prints "you have RS-AC admin access" |
+
+CoD4X keeps at most **20 commands per plugin** and does not check it (a 21st overwrites the plugin's memory
+table - part 2a had 21). RS-AC registers 19; a 21st is refused with an error. Test-only commands are folded into
+others (`aimlog_testalert <slot> <kind>`, `aimlog_hitbox <eye> <target>`, `aimlog_modules <slot> <file>`).
 | `loadplugin rs_aimlog` / `unloadplugin rs_aimlog` | CoD4X built-ins: load / unload the plugin |
 
 ### Quick recipes
@@ -307,15 +824,25 @@ compatible"), so it can't break anything.
 1. **Version:** the VPS runs CoD4X 21.2 (confirmed by wsad 11-14), the same as the local test server (build
    1153, 2022-05-01).
 2. **File check (optional):** `sha256sum rs_aimlog.so` should match `install/rs_aimlog.so.sha256`.
-3. **Copy** `rs_aimlog.so` into the server's `plugins/` folder, next to `b3hide.so`.
-4. **Config:** stop the server (plugins folder: `/home/cod4x/rs-server-files/plugins/`), add to `server.cfg`
+3. **Only if you want to build it yourself instead** (same result):
+   ```
+   git clone https://github.com/callofduty4x/CoD4x_Server.git && (cd CoD4x_Server && git checkout 184d3b4)
+   # put the src/ folder (main.c + the *.inc.c files) next to CoD4x_Server/ and name it rs_aimlog
+   sudo apt install gcc-multilib     # once, for -m32
+   cd rs_aimlog
+   gcc -m32 -std=gnu11 -Wall -O1 -fPIC -c main.c -o main.o
+   gcc -m32 -shared -o rs_aimlog.so main.o -lm
+   ```
+   (`-std=gnu11` matters on a new gcc: without it gcc 15 links glibc 2.38 functions an older VPS lacks.)
+4. **Copy** `rs_aimlog.so` into the server's `plugins/` folder, next to `b3hide.so`.
+5. **Config:** stop the server (plugins folder: `/home/cod4x/rs-server-files/plugins/`), add to `server.cfg`
    **before** the map loads:
    ```
    loadplugin rs_aimlog
    set rs_ac_alerts 0      // shadow mode first
    set rs_vislog 1         // once the GSC visibility logger is in the mod
    ```
-5. **Admins:** create `/home/cod4x/.callofduty4/aimlog/admins.txt` (the folder is `<fs_homepath>/aimlog`,
+6. **Admins:** create `/home/cod4x/.callofduty4/aimlog/admins.txt` (the folder is `<fs_homepath>/aimlog`,
    NOT inside `rs-server-files/mods/...`; `fs_homepath` in the console shows it). One ID per line, any of the three:
    ```
    76561198278850276                  # wsad (Steam ID)
@@ -325,12 +852,15 @@ compatible"), so it can't break anything.
    Get them from `aimlog_stats`: under every player it prints `id ...  steam ...  guid ...`.
    **Read at map LOAD only** - `map_restart` does not reload it, use `map_rotate` / `map <name>`. The console then
    says `rs_aimlog: N admin ID(s) from aimlog/admins.txt`, and `aimlog_stats` shows `[admin]` next to admins.
-6. **Check:** console shows `rs_aimlog: hitbox silent-aim test ON (engine hitbox trace found)` and `rs_aimlog: shot tracing ON` and `rs_aimlog: loaded v2.1 (live silent/snap/lock/wallhack tests, player scores,
-   known suspects, verdicts, self-cleaning; alerts ...)` and `aimlog_stats` lists players.
-7. **Cleanup:** nothing to set up - the plugin cleans `aimlog/` and `demos/` itself at every map change
+7. **Key (v2.4):** start the server, type `rsac key`, send wsad the line with the server code, then
+   `rsac key set RSAC1-...` and change map once (section 0b). Until then RS-AC checks nothing.
+   **Check:** `rsac key` says `OK`, the console shows `rs_aimlog: license: ON - OK`,
+   `rs_aimlog: hitbox silent-aim test ON (engine hitbox trace found)`, `rs_aimlog: shot tracing ON` and
+   `rs_aimlog: loaded v2.4 (license key OK; ...)`, and `aimlog_stats` lists players.
+8. **Cleanup:** nothing to set up - the plugin cleans `aimlog/` and `demos/` itself at every map change
    (section 4). `aimlog_clean` shows the folder size. If you
    run your own cleanup instead, `set rs_ac_clean 0`.
-8. **Demos:** leave `sv_autodemorecord 0` - the plugin records a demo of a suspect from his first alert
+9. **Demos:** leave `sv_autodemorecord 0` - the plugin records a demo of a suspect from his first alert
    (`demos/RSAC_...`). If you turn `sv_autodemorecord 1` on anyway, a flagged player's own demo is kept and
    renamed `RSAC_..._auto.dm_1` (it then holds the moment itself), the rest is deleted after 2 days.
    Server demos are 20 snapshots/s: a one-command silent-aim snap can fall between two; the plugin's numbers
@@ -339,6 +869,15 @@ compatible"), so it can't break anything.
 **Wallhack test:** the visibility logger is in the mod (`crazy/_aclog.gsx`, started from `_general.gsx`, OFF
 unless `rs_vislog 1`). It only traces enemies within 45 deg of the crosshair. Measured locally: ~0.3 % of
 one CPU core with 8 players (13.8 s vs 13.2 s CPU over 200 s); still about 1-2 % with 18.
+
+## 7. Optional tools (`tools/`, Python 3; numpy for the recording tools)
+
+Not needed to run the anti-cheat - only for a deeper look at a recording.
+| Tool | Use |
+|---|---|
+| `read_aimlog.py <file>` | quick first look at one `aim_*.bin` recording |
+| `learn.py <day files> [--bots]` | first report from the learning export (section 4e); Python 3 only, no numpy |
+| `analyze.py <files>` | every test per player for recordings; `--plant-silent N` plants N fake silent-aim shots into a real recording and checks they are found (self-test) |
 
 ## 8. Test results (local, 2026-11-14)
 
@@ -363,20 +902,25 @@ one CPU core with 8 players (13.8 s vs 13.2 s CPU over 200 s); still about 1-2 %
   `unloadplugin` / `loadplugin` mid-fight and `aimlog_showhb` / `aimlog_showshots` drawing: server stayed up.
   NOSPREAD: no cheat bot for it yet (0 on all bots). Drawing tools in a real client (11-15): drawn only with
   `developer 1` (blocked by the RS mod) and cost the watcher ping -> test servers only (`rs_ac_drawtools 1`).
+- **Self-check + freeze-frame (v2.2) on the VPS's server binary (Linux, 2026-11-15):** legit bots 5 min:
+  0 SELFCHECK, 0 SILENTHB / NOSPREAD (every traced enemy hit confirmed by the game's damage). Planted 4 deg
+  silent shots: 70 SILENTHB alerts (3.3-3.9 deg off the real hitbox), 0 SELFCHECK. The first soak found
+  wallbang kills the plugin had traced as misses (bullet through a wall) -> the wallbang rule above. Freeze-frame:
+  53 drawn in a 3-min run, slowest outline 14 ms (test servers only). Legit bots still raise the older
+  command-based SILENT / LOCK alerts (bots turn in 50 ms jumps; the same before v2.2, wsad as a human: 0).
 - Bots are not a human control (they aim like bots). **The real proof is shadow-mode data from real players**;
   the pre-aim-at-reveal score especially can only be judged on humans.
 
 ## 8b. Getting the VPS data for tuning
 
-Everything the plugin learns stays on the VPS in `/home/cod4x/.callofduty4/aimlog/`:
-`scores.txt` (every player, all games), `maps.txt` (per-map baseline), `alerts.log` (every alert) - kept
-forever, small - plus the raw `aim_*.bin` recordings (2 days; maps with an alert 14 days). For tuning, pack
-it once a week and send the file:
-```
-cd /home/cod4x/.callofduty4 && tar czf ~/rsac_export_$(date +%F).tgz aimlog
-```
-For more raw recordings to tune on, keep them longer for a while: `set rs_ac_keep_days 7` (the 3000 MB cap
-still applies). Admin verdicts (`aimlog_clear` / `aimlog_mark`) are saved in `scores.txt` and are the labels.
+**Since v2.3 part 2d the tuning data comes as day files** (section 4e): `aimlog/export/learn_<day>_p<port>.txt`,
+one file per day, no names, each complete on its own. Download the days you do not have yet, one file at a time;
+nobody on the VPS has to pack anything. Admin verdicts (`aimlog_clear` / `aimlog_mark`) are in every file and are
+the labels.
+
+The rest stays on the VPS in `/home/cod4x/.callofduty4/aimlog/` for admins: `scores.txt`, `maps.txt`,
+`alerts.log`, the player folders and the raw `aim_*.bin` recordings (2 days; maps with an alert 14 days). Those
+hold names and IDs, so they are not for sharing.
 
 ## 9. Rollout
 
@@ -386,3 +930,13 @@ still applies). Admin verdicts (`aimlog_clear` / `aimlog_mark`) are saved in `sc
 3. Turn on admin messages (`rs_ac_alerts 1`).
 4. Later, once proven: private admin Discord channel.
 
+## 10. Build on Windows (local test server)
+
+```
+D:\Games\cod4x_dev\mingw32\bin   (MinGW i686 8.1)    CoD4x_Server @ 184d3b4    implib\libcom_plugin.a
+gcc -m32 -Wall -O1 -mtune=core2 -c main.c -o main.o
+gcc -m32 -shared -s -static-libgcc -o rs_aimlog.dll main.o -L../implib -lcom_plugin   (-s: v2.4, no internal names)
+copy rs_aimlog.dll "D:\Games\Call of Duty 4 Server Test\plugins\"
+```
+The import library is generated from the server exe: `gendef cod4x18_dedrun.exe` then
+`dlltool -d cod4x18_dedrun.def -D cod4x18_dedrun.exe -l libcom_plugin.a`.

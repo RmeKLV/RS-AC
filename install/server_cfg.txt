@@ -1,5 +1,11 @@
-// ---- RS-AC (anti-cheat) v2.1 - add to server.cfg, BEFORE the first map loads ----
+// ---- RS-AC (anti-cheat) v2.4 - add to server.cfg, BEFORE the first map loads ----
+set rs_ac_key ""              // v2.4: the key wsad sent (RSAC1-...). Or type: rsac key set <key>. Get one: rsac key
 loadplugin rs_aimlog          // the plugin file: plugins/rs_aimlog.so
+set rs_ac_mode live           // live = real server, test = test server (bots judged, test tools on),
+                              // watch = check only players on watch (rsac watch <player>), saves CPU.
+                              // Admins: type rsac in the console / rcon to start (GUIDE section 0).
+
+// ---- advanced: single settings (changing rs_ac_mode sets some of these once) ----
 set rs_ac 1                   // master switch: 0 = whole anti-cheat off (live by rcon, no restart)
 set rs_ac_record 1            // 0 = no aim_*.bin recordings; live alerts + scores still work
 set rs_ac_alerts 0            // 0 = shadow mode (log only). 1 = private alerts to admins
