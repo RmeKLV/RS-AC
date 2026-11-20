@@ -19,14 +19,14 @@ from odd places and DLLs that appear mid-game or at an alert by itself (`aimlog_
 2. Add the lines from `install/server_cfg.txt` to `server.cfg`.
 3. Put `install/admins.txt` (with your admins' Steam IDs) into `<fs_homepath>/aimlog/`
    (VPS: `/home/cod4x/.callofduty4/aimlog/`).
-4. Restart. The console says `rs_aimlog: shot tracing ON`, `rs_aimlog: hitbox silent-aim test ON` and `rs_aimlog: loaded v2.6 ...`.
+4. Restart. The console says `rs_aimlog: shot tracing ON`, `rs_aimlog: hitbox silent-aim test ON` and `rs_aimlog: loaded v2.6.1 ...`.
 5. **Key (once per server):** type `rsac key` in the console / rcon. Send wsad the whole line (it has the **server code**).
    He sends back a key: type `rsac key set RSAC1-...` and change map once. `rsac key` then says `OK`.
    Without a key RS-AC checks nothing. The server needs outgoing internet (https) - see `docs/GUIDE.md` 0b.
 
 New admins: type `rsac` - it shows what is going on and what to type next.
 
-The mod part (`install/_aclog.gsx`, the line-of-sight logger) is already in the RS mod. **v2.6:** copy the new
+The mod part (`install/_aclog.gsx`, the line-of-sight logger) is already in the RS mod. **v2.6.1:** copy the new
 `install/_aclog.gsx` over the mod's `crazy/_aclog.gsx` - it also holds the test-cheat wall markers (they only ever
 show on a test server, when an admin asks for them) and the yellow screenshot code (`rs_ac_ss_code 1`, test servers). Nothing else to set up: the plugin cleans its own files at
 every map change.

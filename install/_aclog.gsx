@@ -40,6 +40,10 @@ visEnemy(a, b)
 {
 	if (b == a || !isAlive(b) || b.sessionstate != "playing")
 		return false;
+	// VPS 11-20: right after a spawn he is alive + playing but has no model yet - getTagOrigin("j_head") then
+	// throws "entity has no model defined" and every line after it fails (undefined head)
+	if (!isDefined(b.model) || b.model == "")
+		return false;
 	if (level.teamBased && isDefined(a.pers["team"]) && isDefined(b.pers["team"]) && a.pers["team"] == b.pers["team"])
 		return false;
 	return true;

@@ -905,6 +905,10 @@ and in health.log (`TEST CHEAT;clean: 3 judge lines, 4 events, 3 cards, test wat
 map everything is there to look at (`rsac <player>`). Want to keep the TEST lines for longer? `set rs_ac_tc_autoclean 0`,
 then clean by hand when you are done: **`rsac testcheat clean <player>`** (after the map ended - lines written at map
 end are TEST too).
+Since v2.6.1 a test map never reaches his long-term score (`players/scores2.txt`: the HISTORY line, `aimlog_top`) -
+before, the TEST alerts stayed there after the clean (VPS 11-20). Old TEST counts from v2.5 / v2.6 stay in that
+file; `aimlog_clear <player>` hides him from `aimlog_top`. To keep a test for later: `set rs_ac_tc_autoclean 0`, then
+copy `aimlog/players/<his folder>/`, `aimlog/export/`, `aimlog/ss.log`, `demos/`, `screenshots/` before cleaning.
 
 ### Words (`<player>` = slot, part of a name or P-id. Left out: yourself when typed in game as an admin; by rcon -
 the server cannot tell who sent it - the only real player online. With several players online, name him:
