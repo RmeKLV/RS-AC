@@ -26,6 +26,8 @@ set rs_ac_modules 1           // v2.1: ask every player for his program + DLL li
 
 // cleanup is built in (every map change): change only if needed
 // set rs_ac_keep_days 2         // recordings / demos without an alert
+// set rs_ac_rec_keep 1          // map recordings kept: 0 alert only, 1 alert or watched player, 2 every map
+// set rs_ac_rec_pack 1          // packed .bin.gz recordings (0 = old raw .bin)
 // set rs_ac_keep_alert_days 14  // with an alert
 // set rs_ac_max_mb 3000         // size cap for aimlog + demos
 

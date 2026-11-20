@@ -376,8 +376,18 @@ itself at every map change (v1.3) - no cron, no Python needed.**
 
 | File | What | Kept |
 |---|---|---|
-| `aimlog/aim_<map>_p<port>_<id>.bin` | raw recording of one map (all players) | 2 days (`rs_ac_keep_days`) |
-| `aimlog/aim_..._A.bin` | a map that had an alert (renamed when it ends) | 14 days (`rs_ac_keep_alert_days`) |
+| `aimlog/aim_<map>_p<port>_<id>.bin.gz` | packed recording of one map (all players), v2.8: kept only for a map with an alert or a watched player (`rs_ac_rec_keep`) | 2 days (`rs_ac_keep_days`) |
+| `aimlog/aim_..._A.bin.gz` | a map that had an alert (renamed when it ends) | 14 days (`rs_ac_keep_alert_days`) |
+
+**Recordings since v2.8** (a 24/7 server made ~100 empty files a day and ~13 MB per player per hour):
+- A recording with no player in it (empty server, the short open around a map change) is deleted when it closes.
+- Recordings are **packed** (`.bin.gz`, lossless: every number comes back exactly) - 5-8x smaller.
+  `python tools/aimrec.py <file> out.bin` gives the old raw file; `read_aimlog.py` / `analyze.py` read both.
+  `rs_ac_rec_pack 0` writes the old raw `.bin`.
+- `rs_ac_rec_keep` decides which maps stay: **1** (default) = maps with an alert or a watched player,
+  **0** = only maps with an alert, **2** = every map with players (the old way). A map that is not kept still left
+  its traces: alerts.log, shot cards, the learning export and the judge. Each kept / dropped map writes one
+  `recording:` line in `aimlog/plugin/health.log` (raw and packed size).
 | `demos/RSAC_<map>_<name>_<TEST>_<mm>m<ss>s_0000.dm_1` | **suspect demo**: started at a player's first alert in a map, only him | 14 days |
 | `demos/RSAC_..._info.txt` | who, IDs, which test, when | 14 days |
 | `screenshots/RSAC_<map>_<name>_<TEST>_<mm>m<ss>s_0000.jpg` | **suspect screenshot** (v1.9; since v2.6 only with `rs_ac_ss 1` - otherwise `rsac ss <player>` pictures land here too): his screen at his first alert in a map - wallhack boxes, ESP names and chams are drawn there unless the cheat hides itself. Official CoD4X and CodTV both answer while the game window is active (section 2d) | 14 days |
@@ -1046,6 +1056,8 @@ New admins: `rsac` (section 0) covers normal work. Everything below still works 
 | `rs_ac_lock_ms` | 500 | LOCK alert: one locked-on run this long (humans: ~24 ms) |
 | `rs_ac_wh_sec` | 5 | WALLHACK alert: seconds of hidden tracking per map (then every +10 s) |
 | `rs_ac_keep_days` | 2 | days to keep recordings / demos without an alert |
+| `rs_ac_rec_keep` | 1 | v2.8: which map recordings stay: 0 alert only, 1 alert or watched player, 2 every map with players |
+| `rs_ac_rec_pack` | 1 | v2.8: packed `.bin.gz` recordings (0 = old raw `.bin`) |
 | `rs_ac_keep_alert_days` | 14 | days to keep recordings / demos with an alert |
 | `rs_ac_max_mb` | 3000 | size cap for aimlog + demos together. Shot cards get their own 10 % share of it and never cause deletions |
 | `rs_ac_cards_map` | 20 | flagged shot cards per player per map (more are counted as dropped). Read at map load |

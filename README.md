@@ -20,19 +20,21 @@ DLLs (CoD4X and CodTV both answer) and flags cheat tools, DLLs from odd places a
 3. Put `install/admins.txt` (with your admins' Steam IDs) into `<fs_homepath>/aimlog/`
    (VPS: `/home/cod4x/.callofduty4/aimlog/`).
 4. Copy `install/_aclog.gsx` over your mod's `crazy/_aclog.gsx` (line-of-sight logger, test-cheat wall markers).
-5. Restart. The console says `rs_aimlog: loaded v2.7 ...`.
+5. Restart. The console says `rs_aimlog: loaded v2.8 ...`.
 6. **Key (once per server):** type `rsac key` in the console / rcon. Send wsad the whole line (it has the **server code**).
    He sends back a key: type `rsac key set RSAC1-...` **by rcon** and change map once. `rsac key` then says `OK`.
    Without a key RS-AC checks nothing. The server needs outgoing internet (https) - see `docs/GUIDE.md` 0b.
 
 The plugin cleans its own files at every map change. Nothing else to set up.
+Since v2.8 map recordings are packed (5-8x smaller) and kept only for maps with an alert or a watched player
+(`rs_ac_rec_keep`, `docs/GUIDE.md` section 4) - a 24/7 server no longer piles up files.
 
 ## Start here: type `#ac` in chat
 
 In game, an admin types **`#ac`** in the normal chat. Nobody else sees that line, and only he sees the answer:
 
 ```
-RS-AC v2.7 | LIVE | all OK | 6 players
+RS-AC v2.8 | LIVE | all OK | 6 players
  1 Suspicious now (1)   2 Players   3 Server   4 Help
  #ac <number>   or   #ac <name>
 ```
