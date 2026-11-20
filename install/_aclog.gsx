@@ -40,8 +40,9 @@ visEnemy(a, b)
 {
 	if (b == a || !isAlive(b) || b.sessionstate != "playing")
 		return false;
-	// VPS 11-20: right after a spawn he is alive + playing but has no model yet - getTagOrigin("j_head") then
-	// throws "entity has no model defined" and every line after it fails (undefined head)
+	// VPS 11-20: a player can be alive + playing while the engine has no model for him (after a spawn, some mod
+	// states) - getTagOrigin("j_head") then threw "entity has no model defined" even with b.model set. So no bone
+	// lookups at all any more: head = getEye() (needs no model), chest = halfway down to his feet.
 	if (!isDefined(b.model) || b.model == "")
 		return false;
 	if (level.teamBased && isDefined(a.pers["team"]) && isDefined(b.pers["team"]) && a.pers["team"] == b.pers["team"])
@@ -74,7 +75,7 @@ visLoop()
 				b = players[j];
 				if (!isDefined(b) || !visEnemy(a, b))
 					continue;
-				head = b getTagOrigin("j_head");
+				head = b getEye();
 				to = head - eye;
 				d = length(to);
 				if (d > 6000 || d < 1)
@@ -82,7 +83,7 @@ visLoop()
 				// within 45 deg of the view (cos 45 = 0.707)
 				if (vectorDot(fwd, to) < 0.707 * d)
 					continue;
-				if (sightTracePassed(eye, head, false, a) || sightTracePassed(eye, b getTagOrigin("j_spineupper"), false, a))
+				if (sightTracePassed(eye, head, false, a) || sightTracePassed(eye, (head + b.origin) * 0.5, false, a))
 				{
 					if (s != "")
 						s += ",";
@@ -163,7 +164,7 @@ wallMarkUpdate(players)
 		key = "e" + b getEntityNumber();
 		seen[key] = true;
 		count++;
-		pos = b getTagOrigin("j_head") + (0, 0, 12);
+		pos = b getEye() + (0, 0, 12);
 		if (!isDefined(self.rsTcMarks[key]))
 		{
 			m = newClientHudElem(self);
