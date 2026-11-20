@@ -1,9 +1,11 @@
-// ---- RS-AC (anti-cheat) v2.5 - add to server.cfg, BEFORE the first map loads ----
+// ---- RS-AC (anti-cheat) v2.7 - add to server.cfg, BEFORE the first map loads ----
 set rs_ac_key ""              // v2.4: the key wsad sent (RSAC1-...). Or type: rsac key set <key>. Get one: rsac key
 loadplugin rs_aimlog          // the plugin file: plugins/rs_aimlog.so
 set rs_ac_mode live           // live = real server, test = test server (bots judged, test tools on),
                               // watch = check only players on watch (rsac watch <player>), saves CPU.
                               // Admins: type rsac in the console / rcon to start (GUIDE section 0).
+set rs_ac_menu "#ac"           // v2.7: admins type #ac in chat for the menu (only they see it). Another
+                              //       prefix if # is taken ("?ac"); off = no chat menu
 
 // ---- advanced: single settings (changing rs_ac_mode sets some of these once) ----
 set rs_ac 1                   // master switch: 0 = whole anti-cheat off (live by rcon, no restart)
@@ -13,8 +15,12 @@ set rs_vislog 1               // visibility log (crazy/_aclog.gsx): needed for W
 set sv_autodemorecord 0       // not needed: the plugin records a demo of each suspect from his first alert
 set rs_ac_modules 1           // v2.1: ask every player for his program + DLL list (20 s after joining, every
                               //       10 min, at every alert); the plugin flags cheat tools / odd DLLs by itself
-                              //       (aimlog_modules <slot>). Lists are private: aimlog/modules/ is admin-only.
+                              //       (rsac dlls <slot>). Lists are private: aimlog/modules/ is admin-only.
 // set rs_ac_modules_min 10      // minutes between list requests while he plays
+// set rs_ac_ss 1                // automatic screenshots at alerts / watch (default 0: they stutter his game;
+//                               //  take them by hand: rsac ss <player>)
+// set rs_ac_ss_probe 5          // extra screenshots every ~5 min for players on watch (test servers; 0 = off)
+// set rs_ac_ss_probe_all 0      // 1 = probes for everyone (test servers)
 // set rs_ac_mod_rare 2          // RARE = this many players or fewer have the item ...
 // set rs_ac_mod_minplayers 30   // ... once this many players are recorded
 
@@ -28,6 +34,6 @@ set rs_ac_modules 1           // v2.1: ask every player for his program + DLL li
 
 // ---- TEST SERVER ONLY - never on the real server ----
 // set rs_ac_mode test          // bots judged, test tools on, alerts on
-// set rs_ac_testcheats 1       // v2.5: allow rsac testcheat (server-made aimbot / silent / trigger / no-spread /
+// set rs_ac_testcheats 1       // v2.5: allow rsac test (server-made aimbot / silent / trigger / no-spread /
 //                              //       wall markers to see what RS-AC catches). Cleaned by itself at map change.
-//                              //       rsac testcheat help - GUIDE section 5b
+//                              //       rsac test help - GUIDE section 5b

@@ -17,47 +17,83 @@ privately tells admins. It never bans and never kicks: **a person always makes t
 > notices when an update silently breaks something (section 4b).
 > New in v2.3 part 3: **`rsac`** - one command for admins that shows what matters and what to type next (section 0).
 > New in v2.4: license keys (`rsac key`, section 0b).
+> New in v2.7: **the `#ac` chat menu** for admins in game and one simple word set for rcon (section 0).
 > New in v2.5: **test cheats** - the server itself makes aimbot, silent aim, trigger, no-spread and wall markers on
 > a test server, so you can see what RS-AC catches without real cheats (`rsac testcheat`, section 5b); and the
 > **lock-on** witness: how exactly the aim follows a moving enemy and how fast it turns with his strafe (section 4g).
 
 ---
 
-## 0. For new admins: type `rsac`
+## 0. Start here: `#ac` in chat (in game) and `rsac` (console / rcon)
 
-You do not need to learn the rest of this guide to use RS-AC. In the server console or by rcon, type **`rsac`**.
-It tells you whether the anti-cheat is working, who looks suspicious right now, and who is on watch. Every screen
-ends with **Next:** - the exact commands to type from there.
+You do not need the rest of this guide to use RS-AC.
 
-`<player>` is a **slot number**, **part of his name** (`rsac bob`; colours and capital letters do not matter),
-or his person id `P28960-000017` (from `rsac find`). If a name fits two players, `rsac` lists both with their slot.
+**In game:** type **`#ac`** in the normal chat (all or team). Nobody else sees that line; only you see the answer, a
+short numbered screen. Non-admins who type it get nothing. (Admins = `aimlog/admins.txt` or CoD4X power 80.)
 
-| Type | What happens |
+```
+RS-AC v2.7 | LIVE | all OK | 6 players
+ 1 Suspicious now (1)   2 Players   3 Server   4 Help
+ #ac <number>   or   #ac <name>
+```
+
+- `#ac <number>` picks what the current screen shows; `#ac back` goes back; `#ac` alone always goes home.
+- On a player list a number is the player's **slot** (the number `status` and rcon use - slot 0 too).
+- `#ac <part of his name>` opens his page from anywhere; `#ac p <slot>` too. Two names fit: type more of it.
+- After 5 minutes without `#ac`, or after a map change, a number means the home screen again.
+- Cheater, Undo, alerts off, switching to test mode and allowing test cheats ask once more: type the same again
+  within 20 s.
+- The answer to an action is one or two lines, then the screen again. A long answer says where the rest is
+  (`/rcon rsac ...`).
+- `#ac key set` is refused: CoD4X writes every chat line to the game log (B3 reads it) before RS-AC can hide it, so a
+  key never goes through chat - use rcon.
+
+| Screen | Items |
 |---|---|
-| `rsac` | overview: mode, alerts on/off, health, players on WATCH, players with signs |
-| `rsac <player>` | one player in plain words: verdict, watch, live tests, signs, history, DLLs, his folder |
-| `rsac find <text>` | everyone ever seen with `<text>` in a name, also players who left (old names too) |
-| `rsac watch <player> [days]` | watch him: a demo every map (+ a screenshot with `rs_ac_ss 1`) and shot cards (7 days, or the days you give). Works for players who left too: recording starts when he joins again |
-| `rsac watch <player> off` | stop watching. His old signs stop counting - only **new** signs can start a watch again |
-| `rsac legit <player>` | you watched his demo, he is fine (same as `aimlog_clear`) |
-| `rsac cheater <player>` | you watched his demo, he cheats: watched every map for good, admins told when he joins |
-| `rsac undo <player>` | remove a legit / cheater verdict |
-| `rsac health` | is every part of the plugin working (bullet hook, hitbox trace, DLL lists, disk, write errors) |
-| `rsac alerts on` / `off` | admins in game get private messages / only log everything (shadow mode) |
-| `rsac mode live` / `test` / `watch` | real server, test server, or check only players on watch (below) |
-| `rsac key` / `rsac key set <key>` | the license key: state, server code, set the key wsad sent (section 0b) |
-| `rsac testcheat ...` | **test servers only**: cheat-like play made by the server (aimbot, silent, trigger, no-spread, wall markers) to test RS-AC without real cheats - section 5b. `rsac testcheat help` lists every word |
-| `rsac help` | all of the above, short |
+| Home | 1 Suspicious now · 2 Players · 3 Server · 4 Help |
+| Suspicious now | players online with signs this map, on watch, or marked cheater (4 at most; `+N more / +N offline: /rcon rsac suspects`) |
+| Players | everyone online: `!` signs, `W` watched, `C` cheater; `#ac more` for the next page |
+| A player | 1 Screenshot (in his next fight) · 2 Watch 7 days / Stop watch · 3 He's legit · 4 Cheater · 5 Undo verdict |
+| Server | 1 Alerts on/off · 2 Live mode · 3 Test mode · 4 Health · 5 Key · in test mode: 6 Allow/stop test cheats · 7 Test cheats |
+| Test cheats | pick a player (bots too), then 1 Aim snap · 2 Aim soft · 3 Silent · 4 Trigger · 5 No spread · 6 Wall · 7 Screenshot cleaner · 8 All off · 9 Clean his TEST data |
+| Help | four lines: what RS-AC does, how the menu works, where this guide is |
+
+**The prefix** is the setting `rs_ac_menu` (default `#ac`): `set rs_ac_menu "?ac"` if `#` is taken on your server,
+`set rs_ac_menu off` = no chat menu. `!` belongs to B3 and `.` is used on the VPS, so neither is the default. B3 needs
+no change and never treats `#ac` as one of its commands.
+
+**By rcon / console:** the same words, `rsac <word>` (longer answers, every screen ends with **Next:**).
+`<player>` = slot number, part of his name (colours and capitals do not matter), or his person id `P28960-000017`.
+
+| Word | What happens | Old name (still works) |
+|---|---|---|
+| `rsac` | overview: mode, alerts, health, players on WATCH, players with signs | `aimlog_stats` |
+| `rsac suspects` | who looks suspicious now and over all games, also players who are offline | `aimlog_top` |
+| `rsac players` | everyone online with the menu's marks | |
+| `rsac <player>` | one player in plain words: verdict, watch, live tests, signs, history, DLLs, his folder | |
+| `rsac <player> full` | every number about him | `aimlog_player` |
+| `rsac ss <player>` | a screenshot of his screen in his next fight (section 4h) | `aimlog_client <slot> ss` |
+| `rsac watch <player> [days]` | watch him: a demo every map (+ a screenshot with `rs_ac_ss 1`) and shot cards (7 days, or the days you give). Works for players who left too | |
+| `rsac unwatch <player>` | stop watching (= `rsac watch <player> off`). His old signs stop counting | |
+| `rsac legit` / `cheater` / `undo <player>` | your verdict after his demo: fine / watched for good, admins told when he joins / remove it | `aimlog_clear`, `aimlog_mark` |
+| `rsac find <text>` | everyone ever seen with `<text>` in a name, also players who left | |
+| `rsac dlls <player>` / `rsac dlls find <name>` | his flagged programs + DLLs / every stored list with that name | `aimlog_modules`, `aimlog_modfind` |
+| `rsac alerts on` / `off` | admins in game get private messages / only log everything (shadow mode) | |
+| `rsac mode live` / `test` / `watch` | real server, test server, or check only players on watch (below) | |
+| `rsac health` | is every part of the plugin working | |
+| `rsac key` / `rsac key set <key>` | the license key (section 0b) | |
+| `rsac clean` | clean old files now, show disk use | `aimlog_clean` |
+| `rsac test ...` | **test servers only**: cheat-like play made by the server (section 5b; `rsac test help`) | `rsac testcheat ...` |
+| `rsac help` / `rsac help all` | these words / also the advanced commands (section 5) | |
 
 **Recipes**
-- *Someone complains about a player:* `rsac find <part of his name>` -> `rsac <slot or P-id>` -> if anything is
-  listed, `rsac watch <player>` and watch his next demo (in `demos/`, named in his folder's `events.log`).
-- *A player is on watch:* watch his demo, then `rsac legit <player>` or `rsac cheater <player>`.
-  A mistake? `rsac undo <player>`.
-- *A test server:* `rsac mode test` (bots are judged, the test tools are on, alerts on). Back: `rsac mode live`.
+- *Someone complains about a player:* `#ac <part of his name>` -> look at his page -> if anything is listed,
+  2 (Watch 7 days) and watch his next demo (in `demos/`, named in his folder's `events.log`).
+- *A player is on watch:* watch his demo, then his page -> 3 (legit) or 4 (cheater). A mistake? 5 (undo).
+- *A test server:* `#ac 3` -> 3 Test mode (bots are judged, the test tools are on, alerts on). Back: 2 Live mode.
 - *Check only one suspect (less server load):* `rsac mode watch`, then `rsac watch <player>`. Back: `rsac mode live`.
-- *See for yourself what RS-AC catches:* on a test server `rsac mode test`, `set rs_ac_testcheats 1`,
-  `rsac testcheat silent <you>` - then `rsac <you>`. The test is cleaned from his record by itself at the next map (section 5b).
+- *See for yourself what RS-AC catches:* `#ac 3` -> 3 Test mode -> 6 Allow test cheats -> 7 Test cheats -> you ->
+  3 Silent, then shoot someone and open your page. The test is cleaned from your record by itself at the next map.
 
 **`rs_ac_mode`** (`set rs_ac_mode live` in server.cfg, or `rsac mode ...`). Changing the mode sets these once:
 
@@ -976,7 +1012,10 @@ blue = the same bullet from his screen view). Section 5 has the details.
 - Wall markers (above) are different: live waypoint icons, no `developer 1`, from the mod's GSC.
 - Detection never needs `developer 1` or drawtools - only the drawing does.
 
-## 5. Detailed reference (older commands and single settings)
+## 5. Advanced and older commands, single settings
+
+Everything here is optional: the menu and the `rsac` words (section 0) cover daily work. The older
+`aimlog_*` commands below still work exactly as before (`rsac help all` lists them).
 
 New admins: `rsac` (section 0) covers normal work. Everything below still works and gives every number.
 
