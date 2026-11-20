@@ -18,12 +18,19 @@
 // players - and nobody else - sees a red marker over every living enemy's head, also through walls (a waypoint,
 // like an objective icon; no developer 1). Empty dvar = no markers; the loop then only reads one dvar per 0.5 s.
 // Without the plugin the dvar is never set, so nothing is ever shown.
+//
+// SCREENSHOT CODE (2026-11-20): when the plugin asks a player's game for a screenshot it sets the server dvar
+// rs_ss_code = "4:37,9:52" (slot:R, R = 10-99, new for every request) for ~8 s. That player - nobody else - sees
+// a small number R*1000 + k in the top right, k = server frames (50 ms) since the request. So the picture says
+// which request it answers (R) and how late it was taken (k). An old / prepared picture has no number or a wrong
+// R. rs_ss_ok_<slot> = R once shown, so the plugin knows the mod is installed. Empty dvar = one read per 0.05 s.
 // ============================================================================
 
 init()
 {
 	precacheShader("waypoint_kill");
 	level thread wallMarkLoop();
+	level thread ssCodeLoop();
 	if (getDvarInt("rs_vislog") != 1)
 		return;
 	level thread visLoop();
@@ -201,4 +208,70 @@ wallMarkClear()
 	for (k = 0; k < keys.size; k++)
 		self.rsTcMarks[keys[k]] destroy();
 	self.rsTcMarks = undefined;
+}
+
+// ---- screenshot code (see the header) ----
+ssCodeLoop()
+{
+	level endon("game_ended");
+	for (;;)
+	{
+		wait 0.05;
+		s = getDvar("rs_ss_code");
+		players = level.players;
+		on = [];
+		if (s != "")
+			on = strTok(s, ",");
+		for (i = 0; i < players.size; i++)
+		{
+			a = players[i];
+			if (!isDefined(a))
+				continue;
+			n = a getEntityNumber();
+			r = 0;
+			for (k = 0; k < on.size; k++)
+			{
+				t = strTok(on[k], ":");
+				if (t.size == 2 && int(t[0]) == n)
+					r = int(t[1]);
+			}
+			if (r <= 0)
+			{
+				if (isDefined(a.rsSsHud))
+				{
+					a.rsSsHud destroy();
+					a.rsSsHud = undefined;
+				}
+				a.rsSsR = undefined;
+				continue;
+			}
+			if (!isDefined(a.rsSsHud))
+			{
+				h = newClientHudElem(a);
+				h.archived = false;
+				h.horzAlign = "right";
+				h.vertAlign = "top";
+				h.alignX = "right";
+				h.alignY = "top";
+				h.x = -6;
+				h.y = 30;		// under the RS mod money counter
+				h.font = "default";
+				h.fontScale = 1.6;
+				h.color = (1, 1, 0.2);
+				h.alpha = 1;
+				h.sort = 1001;
+				h.foreground = true;
+				a.rsSsHud = h;
+			}
+			if (!isDefined(a.rsSsR) || a.rsSsR != r)
+			{
+				a.rsSsR = r;
+				a.rsSsK = 0;
+				setDvar("rs_ss_ok_" + n, r);
+			}
+			else if (a.rsSsK < 999)
+				a.rsSsK++;
+			a.rsSsHud setValue(r * 1000 + a.rsSsK);
+		}
+	}
 }

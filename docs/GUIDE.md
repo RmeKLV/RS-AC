@@ -749,6 +749,126 @@ Test results (wsad on the test server, 2026-11-16, sniper mod):
   the hand has brought the crosshair close.
 - wsad's switch binds (qs, Mouse4 fire + weapon switch) looked normal.
 
+## 4h. Screenshot cleaners (2026-11-20)
+
+A screenshot is made by the **player's own game**, so a cheat can hide itself before the picture ("ss cleaner").
+The server cannot stop that. RS-AC makes the picture **prove when it was taken** - without showing the player anything.
+
+### Taking a screenshot (only on command)
+`rsac ss <player>` (console / rcon, admins) - a screenshot of his screen. Taking one makes his game stutter a
+little, so RS-AC takes **none by itself** (wsad 11-20): no alert / watch screenshots unless `set rs_ac_ss 1`, no
+probes unless `set rs_ac_ss_probe <min>`. A new one waits until his last picture has arrived.
+**Timed to a fight:** `rsac ss` waits until he is in a fight (an enemy within 30 deg of his view for 0.5 s), at most
+30 s, then sends the request - so every screenshot tells the behaviour check something (`set rs_ac_ss_fight 0` =
+send at once). `aimlog_client <slot> ss` still sends at once.
+
+### The state check (invisible, on by default)
+Nothing is drawn: the player sees nothing and cannot tell he is being checked (wsad 11-20). Every picture already
+carries a clock and fingerprints the server knows: the **round timer** (bottom left), the **compass / minimap**
+(his view direction), where he stands, his weapon, kill messages. From the moment a request leaves, RS-AC writes
+15 s of those values, 20 a second, to `aimlog/ss_state/<date>_<time>_s<slot>.txt`:
+```
+# RS-AC screenshot state: wasd (slot 4), probe request left 2026-11-20 09:38:22, his timer 5:14
+# ms_after;timer_ms;timer;yaw;pitch;x;y;z;weapon
+0;314120;5:14;-42.8;12.2;687;2407;28;35
+400;313720;5:13;-101.3;6.7;713;2422;28;35
+```
+How to check a picture: its `arrived` line in `aimlog/ss.log` names the state file. Read the timer in the picture
+and find the rows with that timer; the compass there must match `yaw` (0 = E, 90 = N, -90 = S, 180 = W) and the
+place / weapon must fit.
+| Picture shows | Means |
+|---|---|
+| a timer in the file and a matching view | a fresh capture, taken at that row (to ~0.5 s) |
+| a timer **above** the first row (more time left) | taken **before** the request: an old / prepared picture |
+| the timer fits but the view / place never occurred in those rows | not his screen at that moment |
+
+wsad's test (official client 21.8, 11-20): 4 of 4 pictures matched, captured 0.4-2.75 s after the request (timer
+5:13 + compass S-SW + a fresh kill; timer 6:05 + on a ladder + compass SE-S). The timer counts like the file
+(whole seconds, rounded down). Limits: no timer without a time limit, no HUD at all in **hardcore** (then only the
+view and place in the 3D picture, by eye). Off switch: `set rs_ac_ss_state 0`.
+
+**One picture at a time:** the official client answers two requests close together with ONE picture, so a new
+request now waits until the last picture has arrived (or 2 min), and until he plays (a full-screen menu covers
+the HUD - the watch screenshot at map start waits until he has spawned + 3 s).
+
+### The yellow picture code (test servers only, off by default)
+`set rs_ac_ss_code 1` shows the player a yellow number top right (under the money) before each request:
+**R x 1000 + k** (R new per request, k = 50 ms frames since it appeared); `ss.log` says at which frame the request
+left. Exact to 50 ms and works in hardcore, but the player SEES it - so only for testing clients. Needs the new
+`_aclog.gsx` in the mod (source mod/_aclog.gsx, in a release install/_aclog.gsx -> the mod's crazy/_aclog.gsx);
+ss.log says `NOT shown` without it. `rs_ac_ss_code_ms` = how long it stays (15000). Tests 11-20: CodTV 4 of 4,
+official client 9 of 9 right with the final version (captures 1.0-4.8 s after the request).
+
+### The behaviour check (cleaners that switch the cheat off - czBypass type)
+A cleaner like czBypass sends a fresh, real picture: it switches its cheat off around the capture. Then the cheat
+plays "human" in exactly the seconds after a screenshot request. RS-AC measures, 20 times a second, for every
+player whose screenshot is taken:
+- **on target**: his view within 1.5 deg of a visible enemy (aimbots / aimlocks push this up),
+- **behind-wall tracking**: his view within 4 deg of an enemy hidden behind a wall (wallhack; needs `rs_vislog 1`),
+both counted only while an enemy is within 30 deg of his view.
+After each request: the 3 s after it, written to `aimlog/ss.log` (`behaviour;before ...; after ...`). Every 10-25 s
+it also takes a **control moment** (the same measure, no request, no screenshot - free) to learn his ordinary 3 s.
+**SSDROP** (his events.log + ss.log, record only) = in the 3 s after requests he is on target / tracking through walls
+at most half his ordinary rate, in at least 3 requests and 2 of 3 of those that could tell, and so much more often
+than in his control moments that chance is below 1 in 1000 (binomial) - OR (since 11-20, wsad in game) his
+**average** in the 3 s after at least 8 requests is at most 0.6 of his ordinary average and far below it (z >= 4).
+The second path is for a good player with a soft aimbot: while the cleaner pauses the cheat he is still often on
+target by hand, so only about half his windows are low (wsad's test: 17 % after his screenshots vs 38 % ordinary,
+4 of 8 windows low - the first path never flagged that).
+
+How many screenshots it needs (`tests/ss`, 1000 simulated visits each, fights of changing intensity):
+| Screenshots of him | timed to fights (`rsac ss`): aim / wall + cleaner caught | at random moments | legit flagged |
+|---|---|---|---|
+| 5 | 33 % / 27 % | 3 % / 2 % | 0-0.1 % |
+| 8 | **87 % / 93 %** | 35 % / 33 % | 0-0.3 % |
+| 12 | 98 % / 100 % | 78 % / 81 % | 0.2 % |
+| 16 | 100 % / 100 % | 94 % / 97 % | 0-0.2 % |
+(A strong legit player - 20 % on target, 8 % behind walls - 16 screenshots: 0.5 % flagged. It is record only: an
+SSDROP line means "look at his demo", never a ban on its own.)
+A soft aimbot on a good player (36 % on target with it, 17 % by hand while it pauses - wsad's numbers), timed:
+8 screenshots 15 %, 16 screenshots 53 %, 24 screenshots 81 % caught; a very good legit player (25 %), 24
+screenshots: 0.2 % flagged; the same aimbot without a cleaner: 0 %. It tests players who are on target at least 8 % /
+track behind walls at least 5 % of the time normally; chance must be below 1 in 1000. Control moments are timed to
+fights the same way, so the comparison stays fair.
+So take **about 8 screenshots** of a suspect over a few maps (`rsac ss <player>` - one or two per map). A cheat that stays on during
+screenshots is never flagged by this (0 of 1000) - the other checks catch that one. A cleaner that pauses for
+less than ~2 s is mostly missed.
+Found on the way (rig 11-20): comparing the 3 s after a request with the 10 s before it called legit bots cleaners
+(a busy fight followed by a calmer moment happens all the time) - hence the control moments.
+
+Test it: `rsac testcheat ssclean <player>` + e.g. `aim soft` / `wall` on him - his test cheats then pause
+`rs_ac_tc_sspause` ms (4000) after each of his screenshot requests, exactly like a cleaner. Rig: 
+`linux_server/ssb_rig.sh <port> <seconds> 2` (bots' aim pauses after each request) vs `... 1` (no pause).
+
+### What it cannot catch
+A cleaner that switches its drawing off and lets the real capture run (czBypass: holds the request 100 frames,
+0.1-0.8 s) gives a fresh picture - its extra delay is smaller than the client's own random 1-5 s, so the picture
+alone cannot show it; the behaviour check above can, if the cheat's aim / wall tracking pauses too. A cleaner that
+hides only drawn boxes (ESP) and keeps the aim on gives an honest-looking picture and no behaviour drop - for that
+one the other RS-AC checks (wall witnesses, aim witnesses) have to do the work.
+
+### Timing lines (research data only)
+After each request RS-AC also watches 5 s of his frame times and writes when his game stalled (taking the picture
+stalls it ~50-60 ms). Matches the picture code within 0.1 s (wsad 11-20), but a clean client stalls 1-4 s after
+the request or not visibly at all, so these lines are **not** a sign of anything: no points, no judge, no alert.
+
+Settings (rcon `set ...`, live):
+| Dvar | Default | Meaning |
+|---|---|---|
+| `rs_ac_ss_state` | 1 | the invisible state check: 15 s of timer / view / place / weapon per screenshot request |
+| `rs_ac_ss_fight` | 1 | `rsac ss` / probes wait for a fight (max 30 s); 0 = send at once |
+| `rs_ac_ss_code` | 0 | 1 = the yellow picture code (test servers - the player sees it; needs the new `_aclog.gsx`) |
+| `rs_ac_ss_code_ms` | 15000 | how long the number stays on his screen (ms) |
+| `rs_ac_ss_probe` | 0 | 0 = off. N = an extra screenshot at a random moment every ~N minutes (0.5-1.5 N) |
+| `rs_ac_ss_probe_all` | 0 | 0 = probes only for players on watch; 1 = everyone (test servers) |
+
+Where to look: `aimlog/ss.log` (all requests, codes, arrivals), `players/<folder>/ss.txt` (his), `rsac <player>`
+(`SCREENSHOTS ...` row). Pictures: `screenshots/`. Cropping the corner for reading: `python3 linux_server/ss_crop.py <jpg>`.
+
+Rig check (WSL, NOKEY build only): `bash linux_server/ss_rig.sh [port] [seconds]` - test-only switch
+`rs_ac_ss_testbots 1` sends bots through the whole path (probe, marker, code shown + confirmed, ss.log / ss.txt).
+In game: `bash linux_server/ss_play.sh` (port 28995, probes every ~1 min) + `ss_watch.sh`.
+
 ## 5b. Testing on your own server: test cheats and drawing (v2.5)
 
 You do not need real cheats to test RS-AC (public cheat packs carry trojans - wsad's "Mombot" did). The server
@@ -866,7 +986,11 @@ New admins: `rsac` (section 0) covers normal work. Everything below still works 
 | `rs_ac_record` | 1 | 0 = no `aim_*.bin` recordings (live tests, alerts, scores and `alerts.log` keep working) |
 | `rs_ac_alerts` | 0 | 0 = **shadow mode** (log only); 1 = private messages to online admins |
 | `rs_ac_demo` | 1 | suspect demos: a player's first alert in a map starts a server demo of him only |
-| `rs_ac_ss` | 1 | suspect screenshot at a player's first alert in a map (CoD4X `getss`) |
+| `rs_ac_ss` | 0 | 1 = automatic screenshots (first alert in a map + every map while watched). Default 0 since 11-20: a screenshot stutters his game a little, so take them by hand: `rsac ss <player>` |
+| `rs_ac_ss_state` | 1 | invisible state check per screenshot (section 4h) |
+| `rs_ac_ss_code` | 0 | 1 = yellow picture code, test servers only (section 4h) |
+| `rs_ac_ss_probe` | 0 | extra screenshots every ~N min for players on watch (section 4h); 0 = off |
+| `rs_ac_ss_probe_all` | 0 | 1 = probes for everyone, not only watched players (section 4h) |
 | `rs_ac_clean` | 1 | the plugin's own cleanup at every map change (0 if a cron job does it instead) |
 | `rs_ac_cards` | 1 | shot cards (section 4d). 0 = none written. Read at map load |
 | `rs_ac_learn` | 1 | the learning export (section 4e). 0 = no day file written (old ones are still cleaned up). Read at map load |
