@@ -20,7 +20,7 @@ from odd places and DLLs that appear mid-game or at an alert by itself (`aimlog_
 3. Put `install/admins.txt` (with your admins' Steam IDs) into `<fs_homepath>/aimlog/`
    (VPS: `/home/cod4x/.callofduty4/aimlog/`).
 4. Restart. The console says `rs_aimlog: shot tracing ON`, `rs_aimlog: hitbox silent-aim test ON` and `rs_aimlog: loaded v2.6 ...`.
-5. **Key (v2.4, once):** type `rsac key` in the console / rcon. Send wsad the whole line (it has the **server code**).
+5. **Key (once per server):** type `rsac key` in the console / rcon. Send wsad the whole line (it has the **server code**).
    He sends back a key: type `rsac key set RSAC1-...` and change map once. `rsac key` then says `OK`.
    Without a key RS-AC checks nothing. The server needs outgoing internet (https) - see `docs/GUIDE.md` 0b.
 

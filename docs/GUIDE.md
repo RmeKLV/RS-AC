@@ -37,7 +37,7 @@ or his person id `P28960-000017` (from `rsac find`). If a name fits two players,
 | `rsac` | overview: mode, alerts on/off, health, players on WATCH, players with signs |
 | `rsac <player>` | one player in plain words: verdict, watch, live tests, signs, history, DLLs, his folder |
 | `rsac find <text>` | everyone ever seen with `<text>` in a name, also players who left (old names too) |
-| `rsac watch <player> [days]` | watch him: a demo + screenshot every map and shot cards (7 days, or the days you give). Works for players who left too: recording starts when he joins again |
+| `rsac watch <player> [days]` | watch him: a demo every map (+ a screenshot with `rs_ac_ss 1`) and shot cards (7 days, or the days you give). Works for players who left too: recording starts when he joins again |
 | `rsac watch <player> off` | stop watching. His old signs stop counting - only **new** signs can start a watch again |
 | `rsac legit <player>` | you watched his demo, he is fine (same as `aimlog_clear`) |
 | `rsac cheater <player>` | you watched his demo, he cheats: watched every map for good, admins told when he joins |
@@ -304,7 +304,7 @@ cheater list fed after an alert gave BAD + ODD + PROXY + GAMEDLL + 3 NEW-AT-ALER
 - `aimlog_top` (rcon) ranks players over all their games, any time.
 - **A watched player joins** (v2.3 part 2b, with `rs_ac_alerts 1`): online admins get
   `[RS-AC] PlayerX (slot 4) is on watch (lock 6, wallhack 4)`, so someone can spectate him. An admin who joins
-  gets the list of watched players online. A watched player is **recorded every map** with a screenshot
+  gets the list of watched players online. A watched player is **recorded every map** (a screenshot too only with `rs_ac_ss 1`)
   (`demos/RSAC_<map>_<name>_WATCH_...`). (The old "known suspect" note from raw alert counts is gone: five LOCKs
   alone made someone an announced suspect.)
 - **Verdicts** (v1.7): after watching a demo an admin records the decision - `aimlog_clear <slot|id>` (legit:
@@ -344,7 +344,7 @@ itself at every map change (v1.3) - no cron, no Python needed.**
 | `aimlog/aim_..._A.bin` | a map that had an alert (renamed when it ends) | 14 days (`rs_ac_keep_alert_days`) |
 | `demos/RSAC_<map>_<name>_<TEST>_<mm>m<ss>s_0000.dm_1` | **suspect demo**: started at a player's first alert in a map, only him | 14 days |
 | `demos/RSAC_..._info.txt` | who, IDs, which test, when | 14 days |
-| `screenshots/RSAC_<map>_<name>_<TEST>_<mm>m<ss>s_0000.jpg` | **suspect screenshot** (v1.9): his screen at his first alert in a map - wallhack boxes, ESP names and chams are drawn there unless the cheat hides itself. Official CoD4X and CodTV both answer while the game window is active (section 2d) | 14 days |
+| `screenshots/RSAC_<map>_<name>_<TEST>_<mm>m<ss>s_0000.jpg` | **suspect screenshot** (v1.9; since v2.6 only with `rs_ac_ss 1` - otherwise `rsac ss <player>` pictures land here too): his screen at his first alert in a map - wallhack boxes, ESP names and chams are drawn there unless the cheat hides itself. Official CoD4X and CodTV both answer while the game window is active (section 2d) | 14 days |
 | `demos/demo_<steam>_N.dm_1` | only if `sv_autodemorecord 1` (every player) | 2 days |
 | `aimlog/alerts.log` | evidence list, one line per hit | **forever** (small, never touched) |
 | `aimlog/scores.txt` | per-player scores over all games (v1.5) | forever (~200 bytes per player) |
@@ -432,7 +432,7 @@ Every test is a **witness** that reports what it saw to one **judge** per person
 - **WATCH** starts when the points reach `watch_points` on one map (or `watch_points_day` in 24 h) **and** at least
   `watch_kinds` (never below 2) **different** kinds gave points. One kind alone can never put anyone on watch, however
   many readings it has; each kind adds at most `cap_<kind>` (2x its points) per map.
-- While watched (`watch_days`, 7): a quiet demo + screenshot every map, `WATCH ...` in his `summary.txt`, in
+- While watched (`watch_days`, 7): a quiet demo every map (+ a screenshot only with `rs_ac_ss 1`), `WATCH ...` in his `summary.txt`, in
   `aimlog_stats` and the join note, and one yellow chat line when watch starts or renews (never twice a map).
 - `aimlog_clear` ends watch and wipes the slate (a `clear` line in his `judge.log`; older lines stop counting).
   `aimlog_mark cheater` = permanent watch until cleared.
