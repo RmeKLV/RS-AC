@@ -337,6 +337,10 @@ cheater list fed after an alert gave BAD + ODD + PROXY + GAMEDLL + 3 NEW-AT-ALER
   - **Digest** every 15 minutes (`rs_ac_digest_min`): players online who are on watch or had a proof alert.
 - Every hit is written to `aimlog/alerts.log` (time, map, level time, name, player ID, steam ID, test, size,
   target) — the **evidence list**: an admin checks the demo at that moment before deciding anything.
+  **Bursts (v2.9):** a SILENT / SNAP / WALLHACK / LOCK alert that repeats within 1 s is written once in full;
+  the repeats are still counted (scores, judge, recording) and the burst ends with one line
+  `SILENT;burst +249 more in 1.0 s, 4.1 deg to 125.2 deg` (after 1 s quiet, 10 s at most, at leave / map end).
+  SILENTHB and NOSPREAD (proof) keep one line each.
 - `aimlog_top` (rcon) ranks players over all their games, any time.
 - **A watched player joins** (v2.3 part 2b, with `rs_ac_alerts 1`): online admins get
   `[RS-AC] PlayerX (slot 4) is on watch (lock 6, wallhack 4)`, so someone can spectate him. An admin who joins
@@ -371,7 +375,10 @@ and `set rs_vislog 0`. Nothing else in the mod or in B3 depends on it.
 ## 4. Files and folders
 
 Everything lives in **`<fs_homepath>/aimlog/`** and **`<fs_homepath>/demos/`**
-(VPS: `/home/cod4x/.callofduty4/`, local test server: the server folder). **The plugin cleans both folders
+(VPS: `/home/cod4x/.callofduty4/`, local test server: the server folder). Hosts that keep everything in the
+server folder (empty `fs_homepath`) get `<fs_basepath>/aimlog/`. **Never put aimlog inside a mod folder:** players
+can download mod files (`sv_allowdownload`, wwwdownload), and aimlog holds admins.txt, salt.txt and the persons.
+**The plugin cleans both folders
 itself at every map change (v1.3) - no cron, no Python needed.**
 
 | File | What | Kept |
@@ -420,6 +427,11 @@ CoD4X player ID, GUID and name he was seen with.
   server when he connects). When his Steam ID points to one person and his player ID to another, the two become
   one person - **except** when both already have different Steam IDs: a CoD4X player ID belongs to a game
   install, not a person (two brothers on one PC, a gaming cafe), so that case is only a suggestion.
+- **Cheat twins (v2.9, automatic):** some cheats (mayhembot) give the player a new player ID + GUID every join.
+  When a player shows a BAD DLL, an older person with the same Windows user / game folder AND the same name, no
+  Steam ID on either side, not unlinked by an admin, whose record already has a dll_bad proof or a cheater verdict,
+  is merged into him (`merges.log`: "same PC + name, no Steam, a cheat DLL on both"). IPv6 players get IP
+  fingerprints too (full address + /64 network).
 - **Only suggested (an admin decides):** the same IP, the same IP network (/24), the same Windows user folder or
   game folder (from his DLL list), the same GUID, the same name. `aimlog_person` shows
   `PROBABLY THE SAME AS P28960-000017 (ip+pc)`. `aimlog_link <a> <b>` makes them one person (final; both full
