@@ -182,7 +182,7 @@ thresholds scale with each player's time between commands.
 | **SILENTHB** - silent-aim KILL on the real hitbox (v1.8, Linux server) | On every bullet kill, inside the shot (antilag still active) the plugin runs the **engine's own hitbox trace**: the shot angles must hit the victim; the view of the command BEFORE the shot (what he saw) is traced too, and if it misses, the exact distance to the hitbox edge is measured. Off the real hitbox before, on it for the shot, back off it after = the bullet hit something he was not aiming at | The server only traces along the shot command's angles: silent aim has to put that one command on the hitbox while the screen stays off it |
 | **SNAP** ("teleport from rest") | The aim is still for 100 ms (v2.0: was only the one command before - a false alert on wsad at 1000 fps, 11-15), then lands exactly on a head in one command, and stays on it | A hand always speeds up first |
 | **LOCK** (v1.4) | While a head moves across the screen, the aim error stays near zero for `rs_ac_lock_ms` (500 ms) in one run | Human tracking always jitters (best human run measured: ~24 ms) |
-| **WALLHACK** (v1.4) | Crosshair within 3 deg of a moving enemy who is behind a wall (not visible now nor in the last 300 ms), `rs_ac_wh_sec` (5) seconds per map in 2+ separate moments | Sound gives a direction, not a head's width on a moving target for seconds |
+| **WALLHACK** (v1.4) | Crosshair within 3 deg of a moving enemy who is behind a wall (not visible now nor in the last 300 ms), `rs_ac_wh_sec` (5) seconds per 30 minutes alive on the map (never less than 5 s), counting only moments that follow him for `rs_ac_wh_ep_ms` (300 ms) or longer, in 2+ such moments. The alert line names the moment count (`55 moments`), not a step time | Sound gives a direction, not a head's width on a moving target for seconds |
 
 ### Scores over all games -> `aimlog_top` (v1.5; never an alert on its own)
 A careful wallhacker never puts the crosshair *on* someone through a wall: he keeps them in view and pre-aims
@@ -1066,7 +1066,8 @@ New admins: `rsac` (section 0) covers normal work. Everything below still works 
 | Dvar | Default | Meaning |
 |---|---|---|
 | `rs_ac_lock_ms` | 500 | LOCK alert: one locked-on run this long (humans: ~24 ms) |
-| `rs_ac_wh_sec` | 5 | WALLHACK alert: seconds of hidden tracking per map (then every +10 s) |
+| `rs_ac_wh_sec` | 5 | WALLHACK alert: seconds of real hidden tracking per 30 min alive on the map, at least this (then every +10 s) |
+| `rs_ac_wh_ep_ms` | 300 | WALLHACK: a moment counts only once it follows the hidden enemy this long (0 = every brush, the old test) |
 | `rs_ac_keep_days` | 2 | days to keep recordings / demos without an alert |
 | `rs_ac_rec_keep` | 1 | v2.8: which map recordings stay: 0 alert only, 1 alert or watched player, 2 every map with players |
 | `rs_ac_rec_pack` | 1 | v2.8: packed `.bin.gz` recordings (0 = old raw `.bin`) |

@@ -20,7 +20,7 @@ DLLs (CoD4X and CodTV both answer) and flags cheat tools, DLLs from odd places a
 3. Put `install/admins.txt` (with your admins' Steam IDs) into `<fs_homepath>/aimlog/`
    (VPS: `/home/cod4x/.callofduty4/aimlog/`).
 4. Copy `install/_aclog.gsx` over your mod's `crazy/_aclog.gsx` (line-of-sight logger, test-cheat wall markers).
-5. Restart. The console says `rs_aimlog: loaded v2.9 ...`.
+5. Restart. The console says `rs_aimlog: loaded v2.9.1 ...`.
 6. **Key (once per server):** type `rsac key` in the console / rcon. Send wsad the whole line (it has the **server code**).
    He sends back a key: type `rsac key set RSAC1-...` **by rcon** and change map once. `rsac key` then says `OK`.
    Without a key RS-AC checks nothing. The server needs outgoing internet (https) - see `docs/GUIDE.md` 0b.
@@ -30,13 +30,16 @@ Since v2.8 map recordings are packed (5-8x smaller) and kept only for maps with 
 (`rs_ac_rec_keep`, `docs/GUIDE.md` section 4) - a 24/7 server no longer piles up files.
 Since v2.9 a cheat that fires on every shot writes one `burst +N more` line instead of hundreds, and a cheater
 who spoofs his player ID / GUID (mayhembot) is merged into one person when his PC, name and cheat DLL match.
+Since v2.9.1 WALLHACK counts only moments that follow a hidden enemy for 300 ms or more, and its limit grows
+with the player's time alive on the map (5 s per 30 min) - sniper players no longer trip it by sweeping angles.
+PC fingerprints skip standard folders and stock user names (fewer false same-PC links).
 
 ## Start here: type `#ac` in chat
 
 In game, an admin types **`#ac`** in the normal chat. Nobody else sees that line, and only he sees the answer:
 
 ```
-RS-AC v2.9 | LIVE | all OK | 6 players
+RS-AC v2.9.1 | LIVE | all OK | 6 players
  1 Suspicious now (1)   2 Players   3 Server   4 Help
  #ac <number>   or   #ac <name>
 ```
