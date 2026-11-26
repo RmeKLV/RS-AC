@@ -304,6 +304,10 @@ DMA hardware - the aim tests cover those.
   `%game%` = game folder, `%client%` = CoD4X/CodTV folder, `%user%` = `c:\users\<name>`, `%win%` = `c:\windows`,
   `#` = a version-number folder. `ok` items are never flagged or RARE (Windows, Steam, OBS, RivaTuner, Discord,
   NVIDIA/AMD, Defender, PunkBuster, the game's own DLLs). `bad` wins over everything. Changes apply at the next map.
+- **Shared rules (v2.12):** wsad's signed key list also carries rules for every RS-AC server (a cheat caught on one
+  server is flagged everywhere within a day). They are added after yours; a shared `bad` always wins, even over your
+  `ok`. The BAD alert then names the cheat: `... (BAD: mayhembot cheat, shared list)`. `rsac key` shows
+  `shared rules N` in its download line when the list brought new ones.
 - `aimlog/modules_db.txt`: how many recorded players have each item (for RARE). Saved every 10 s when changed.
 - `aimlog/modflags.log`: every flag, one line each (`time;map;name;pid;steam;FLAG;item;detail`), once per player
   per item per visit. Kept forever (small).
