@@ -324,6 +324,15 @@ cheater list fed after an alert gave BAD + ODD + PROXY + GAMEDLL + 3 NEW-AT-ALER
 
 ## 3. Who sees what (admins only)
 
+**Suspicious this map (v2.11).** When point-giving signs of 2+ different kinds pile up on one map (say silent + rapid
+fire) but not enough for WATCH, admins online get ONE private line per player per map: `suspicious this map - ...
+(not proof: spectate him)`. It goes into `events.log` (SUSPECT) and `catches.txt` too, so the Missed screen shows it.
+
+**`rsac suspects` in plain words (v2.11).** Over all games, strongest first: PROOF (cheat DLL, silent-aim hit on the
+real hitbox, no-spread) -> `cheater: ban`; ON WATCH -> `spectate him`; alerts / pre-aim z above 3 -> `spectate him`;
+under 30 min played -> `too little play to judge yet`. Proof and watched players show even after a short visit.
+`rsac suspects full` prints the old detailed table (columns: sus = the old score, silent pre-aim z, hidden s/h ...).
+
 **Missed catches (v2.10).** Every WATCH start (proof or judge) writes a line to `aimlog/plugin/catches.txt`. When an
 admin joins (alerts on), he gets ONE line with everything caught since his last visit (`aimlog/plugin/admin_seen.txt`;
 first visit = last 7 days), players still online left out (they get the normal watch note). The full list is the
@@ -432,6 +441,8 @@ CoD4X player ID, GUID and name he was seen with.
   server when he connects). When his Steam ID points to one person and his player ID to another, the two become
   one person - **except** when both already have different Steam IDs: a CoD4X player ID belongs to a game
   install, not a person (two brothers on one PC, a gaming cafe), so that case is only a suggestion.
+- **Cheat twins (v2.11: any proof):** the merge below also takes silent-aim-hitbox or no-spread proof on both sides
+  (the new mayhembot hides its DLL); TEST watches never count.
 - **Cheat twins (v2.9, automatic):** some cheats (mayhembot) give the player a new player ID + GUID every join.
   When a player shows a BAD DLL, an older person with the same Windows user / game folder AND the same name, no
   Steam ID on either side, not unlinked by an admin, whose record already has a dll_bad proof or a cheater verdict,
@@ -796,6 +807,15 @@ drops open fights; the map's numbers go on.
 **0 points** (judge.log lines only, never WATCH). judge.txt keys: `react_z`, `aimpath_z`, `aimpoint_z`, `trigger_z`,
 `lockon_z` (3), `aimjump_z` (3.5), `aim_min` (15 fights of one class on the map), `aim_norm_min` (500), `aim_norm_players` (20), `burst_n` (3),
 `burst_win` (8), `burst_score` (2).
+
+**Rapid fire (v2.11, `rapidfire 3`, `rapidfire_min 20`):** fire pressed again within 5 ms of the last press. On a week
+of UPT data one mayhembot user did it 407 times, all 115 other recorded players together twice (a worn mouse
+chatters at 6-15 ms). The engine still fires only when the gun is ready, so it is a weak sign, not proof.
+**Forged module list (v2.11, `dll_forged 5`):** every one of 2198 real answers (240 PCs, CoD4X 21.1-21.8, CodTV, Wine)
+had ntdll, kernel32, user32, d3d9, mss32, ws2_32, winmm, a CoD4X/CodTV client module, 63+ modules and 10+
+processes; a list without them is edited. Note: the new mayhembot (manual-mapped) leaves NOTHING in the list -
+behaviour checks catch it. **aimpath (v2.11):** its numbers have two groups of honest players, so the scale is now
+at least the 99 % tail of the other players (no more z 20-240 on ordinary maps); still record only.
 
 **Recoil gives points since v2.10** (`recoil 3`, `recoil_z 5`, `recoil_min 20`): on a week of real UPT data (230 players,
 ~80 000 sniper fights) a map with z above 5 on 20+ fights came only from no-recoil users - none of ~1440 other
