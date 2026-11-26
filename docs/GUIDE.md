@@ -324,6 +324,11 @@ cheater list fed after an alert gave BAD + ODD + PROXY + GAMEDLL + 3 NEW-AT-ALER
 
 ## 3. Who sees what (admins only)
 
+**Missed catches (v2.10).** Every WATCH start (proof or judge) writes a line to `aimlog/plugin/catches.txt`. When an
+admin joins (alerts on), he gets ONE line with everything caught since his last visit (`aimlog/plugin/admin_seen.txt`;
+first visit = last 7 days), players still online left out (they get the normal watch note). The full list is the
+`#ac` **Missed** screen (home item 5, `#ac missed`). Turn the join notes off with `set rs_ac_joinnote 0`.
+
 - Nothing is ever shown to normal players: no public chat, no scoreboard, no menu.
 - **Admins** are: the player / Steam IDs listed in `aimlog/admins.txt`, **or** anyone whose CoD4X admin power
   allows the command `aimlog_admin` (power 80+).
@@ -787,10 +792,15 @@ drops open fights; the map's numbers go on.
 3. **Bursts** (a cheat switched on for some fights only): 3 of his last 8 fights each robot-like in 2 of 3 groups
    (reaction, path, trigger) while his map overall looks normal -> `aimburst` and an `events.log` line.
 
-**Record only.** The judge kinds `react`, `aimpath`, `aimpoint`, `trigger`, `aimjump`, `aimburst`, `recoil`, `lockon` start at
-**0 points** (judge.log lines only, never WATCH). judge.txt keys: `react_z`, `aimpath_z`, `aimpoint_z`, `trigger_z`, `recoil_z`,
+**Record only.** The judge kinds `react`, `aimpath`, `aimpoint`, `trigger`, `aimjump`, `aimburst`, `lockon` start at
+**0 points** (judge.log lines only, never WATCH). judge.txt keys: `react_z`, `aimpath_z`, `aimpoint_z`, `trigger_z`,
 `lockon_z` (3), `aimjump_z` (3.5), `aim_min` (15 fights of one class on the map), `aim_norm_min` (500), `aim_norm_players` (20), `burst_n` (3),
 `burst_win` (8), `burst_score` (2).
+
+**Recoil gives points since v2.10** (`recoil 3`, `recoil_z 5`, `recoil_min 20`): on a week of real UPT data (230 players,
+~80 000 sniper fights) a map with z above 5 on 20+ fights came only from no-recoil users - none of ~1440 other
+player-maps. Recoil alone never makes WATCH (one kind); recoil + silent on one map does. An old judge.txt that still
+has the untouched `recoil 0` / `recoil_z 3` lines is updated once at map start (health.log says so); edited lines stay.
 
 Where it shows:
 - `rsac <player>`: ` AIM      this map: N fights, reaction N ms (class), outside norm: <kinds> (record only)`.

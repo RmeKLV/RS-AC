@@ -20,7 +20,7 @@ DLLs (CoD4X and CodTV both answer) and flags cheat tools, DLLs from odd places a
 3. Put `install/admins.txt` (with your admins' Steam IDs) into `<fs_homepath>/aimlog/`
    (VPS: `/home/cod4x/.callofduty4/aimlog/`).
 4. Copy `install/_aclog.gsx` over your mod's `crazy/_aclog.gsx` (line-of-sight logger, test-cheat wall markers).
-5. Restart. The console says `rs_aimlog: loaded v2.9.1 ...`.
+5. Restart. The console says `rs_aimlog: loaded v2.10 ...`.
 6. **Key (once per server):** type `rsac key` in the console / rcon. Send wsad the whole line (it has the **server code**).
    He sends back a key: type `rsac key set RSAC1-...` **by rcon** and change map once. `rsac key` then says `OK`.
    Without a key RS-AC checks nothing. The server needs outgoing internet (https) - see `docs/GUIDE.md` 0b.
@@ -33,14 +33,17 @@ who spoofs his player ID / GUID (mayhembot) is merged into one person when his P
 Since v2.9.1 WALLHACK counts only moments that follow a hidden enemy for 300 ms or more, and its limit grows
 with the player's time alive on the map (5 s per 30 min) - sniper players no longer trip it by sweeping angles.
 PC fingerprints skip standard folders and stock user names (fewer false same-PC links).
+Since v2.10 (tuned on a week of real UPT data) **no recoil** gives judge points, and an admin who joins gets ONE
+chat line with everything caught since his last visit (even weeks ago); the list is on the `#ac` **Missed** screen.
+Old `aimlog/judge.txt` files are updated by themselves (only the untouched recoil lines).
 
 ## Start here: type `#ac` in chat
 
 In game, an admin types **`#ac`** in the normal chat. Nobody else sees that line, and only he sees the answer:
 
 ```
-RS-AC v2.9.1 | LIVE | all OK | 6 players
- 1 Suspicious now (1)   2 Players   3 Server   4 Help
+RS-AC v2.10 | LIVE | all OK | 6 players
+ 1 Suspicious now (1)   2 Players   3 Server   4 Help   5 Missed (2)
  #ac <number>   or   #ac <name>
 ```
 
@@ -53,6 +56,7 @@ Type `#ac` and a number to pick what the screen shows. `#ac back` goes back, `#a
 | **A player** (`#ac <slot>` or `#ac <part of his name>`) | 1 Screenshot · 2 Watch 7 days / Stop watch · 3 He's legit · 4 Cheater · 5 Undo verdict |
 | **3 Server** | alerts on/off · live mode · test mode · health · key · (test mode) allow test cheats · test cheats |
 | **4 Help** | how it works in four lines |
+| **5 Missed** (only when there is something; also `#ac missed`) | everyone caught since your last visit, newest first, 4 a page (`#ac more`); `#ac <P-id>` opens one |
 
 Cheater, Undo, turning alerts off and switching to test mode ask once more ("type the same again within 20 s").
 A number on a player list is his **slot** - the same number `status` and rcon use.
