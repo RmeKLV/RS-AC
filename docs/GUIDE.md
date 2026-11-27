@@ -407,6 +407,19 @@ The server sees a lone 1 ms step between normal steps next to a shot, with the v
   silent aim + auto shoot + autowall, which shoots the ghost through the wall on its own. Rig 11-27 (2 servers, 12
   min): cheat bot 5 and 4 bends, proof on both; clean bot 0. `#ac` / `rsac player` show "silent bends onto it".
 
+## 2g. Rapid fire taps (mayhembot v1.2 Rapid Fire proof, 2026-11-27)
+Found in the v1.2 cheat itself (a memory dump from a tester). While the fire button is held on a single-shot
+weapon, the cheat presses fire for one frame and lets go, again every 120 to 150 ms. No 1 ms re-press, so the
+older `rapidfire` sign (fire pressed again within 5 ms) does not see it.
+- **RAPID FIRE proof** (judge kind `rapidtap`): `rapidtap_min` (judge.txt, default 8) taps on one map. A tap = a fire
+  press of at most 25 ms (one frame down to 40 fps) that starts 100 to 175 ms after the previous press, which was one
+  frame too. Admins get a red `RAPID FIRE proof` line, the player goes on WATCH, cheat twins are merged.
+- UPT data (191 players, a week): NoMercy (rapid fire on in his dump) 26 to 42 taps on a map, all 110-149 ms apart;
+  /r4f1k1/ 9 and 13. Every other player at most 3 on any map. Mouse-wheel fire binds also make one-frame presses,
+  but 10 to 60 ms apart, so they never count.
+- Test cheat `rsac testcheat rapid [player]` turns held fire into such taps. Bots send a command only every 50 ms,
+  so on bots every tap is 50 ms long and never counts - test it with a real client.
+
 ## 3. Who sees what (admins only)
 
 **Suspicious this map (v2.11).** When point-giving signs of 2+ different kinds pile up on one map (say silent + rapid
