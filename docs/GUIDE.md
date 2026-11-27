@@ -289,7 +289,7 @@ and **right after every alert**) is checked and every item gets flags:
 | Flag | Means | Admin message? |
 |---|---|---|
 | `BAD` | a known cheat / debug / injector tool (Cheat Engine, x64dbg, Process Hacker, `*injector*`, Xenos, kdmapper, ...) | yes |
-| `ODD` | a DLL in the game loaded from Temp, Downloads, Desktop, Documents, or with no path | yes |
+| `ODD` | a DLL in the game loaded from Temp, Downloads, Desktop, Documents (on any drive since v2.16), or with no path; or (v2.16) a Windows system DLL name such as `version.dll` / `winmm.dll` / `dinput8.dll` loaded from outside Windows that no `proxy` rule covers (the rename trick). Real data: 0 of 240 clean PCs | yes |
 | `NEW-AT-ALERT` | a DLL that was not in his earlier lists this visit, found in the list taken right after an alert | yes |
 | `NEW` | a DLL loaded mid-game (not in his earlier lists this visit) | no (log) |
 | `PROXY` | a game-folder DLL with an injection name (`d3d9.dll`, `dinput8.dll`, `version.dll`, ...). DXVK / ReShade use these too | no (log) |
@@ -315,6 +315,11 @@ DMA hardware - the aim tests cover those.
 - `aimlog_modfind <text>`: search every stored list. One cheater caught -> `aimlog_modfind his.dll` shows who else has it.
 - `aimlog_player` shows one line: his flag counts and when the list was taken.
 - `aimlog_modtest <slot> <file>`: test servers only (`set rs_ac_modtest 1`): feeds a saved reply as that player's.
+
+**Cheater list export (v2.16):** at a player's first proof on a map (any proof kind) RS-AC asks him for a fresh
+list and copies his saved list to `aimlog/export/cheater_lists/<YYYY-MM-DD>_<his folder>.txt`, with the reason on
+the first line (a newer list that day replaces it). Send those files to wsad: new cheat DLLs and programs go into
+the shared signed rules, so every RS-AC server flags them. Test-cheat players are never exported.
 
 **Tested 2026-11-15:** 12 unit tests (wsad's two real lists: no BAD/ODD, only `d3d9.dll` PROXY = DXVK;
 a generated cheater list: every flag right; truncated replies; rarity over 40 players; the 8192-item cap) and 20
@@ -1194,7 +1199,7 @@ New admins: `rsac` (section 0) covers normal work. Everything below still works 
 | `rs_aimlog_full` | 0 | 1 = record every command (tests only - big files). Read at map load |
 | `rs_ac_bots` | 0 | 1 = also judge bots (test rig only) |
 | `rs_ac_hbdebug` | 0 | 1 = one console line per hitbox-checked kill (on / how far off the real hitbox) |
-| `rs_ac_modules` | 0 | 1 = ask every player for his program + DLL list (20 s after joining, every `rs_ac_modules_min`, at alerts) and flag it (section 2d). The install config sets 1 |
+| `rs_ac_modules` | 0 | 1 = ask every player for his program + DLL list (20 s after joining, every `rs_ac_modules_min`, at alerts, and since v2.16 at his first proof on a map) and flag it (section 2d). The install config sets 1 |
 | `rs_ac_modules_min` | 10 | minutes between list requests while he plays |
 | `rs_ac_mod_rare` | 2 | RARE = this many players or fewer have the item |
 | `rs_ac_mod_minplayers` | 30 | RARE only once this many players are recorded (before: numbers only) |
