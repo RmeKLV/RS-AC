@@ -395,6 +395,12 @@ The server sees a lone 1 ms step between normal steps next to a shot, with the v
   with the new manual-mapped version that no DLL check sees. Every other player had at most 1 on any map.
 - It catches the shot method, not a file, so renaming or hiding the DLL changes nothing. Cheats that bend the
   real command instead (no extra command) are not caught by this check; SILENTHB / NOSPREAD still watch those.
+- **Silent aim at the ghost** (11-27, judge kind `ghostproof`): the ghost test (2e) watches the view, which silent aim
+  never moves. But each silent shot's bent view comes in the twin command, so during a ghost test RS-AC checks where
+  it points: bent onto the hidden ghost (head to feet, 1.5 deg) while his real view was at least 3 deg off it, on 2
+  real jumps and no shams = **GHOST proof** "silent-aim shots bent onto the hidden fake player". It catches mayhem's
+  silent aim + auto shoot + autowall, which shoots the ghost through the wall on its own. Rig 11-27 (2 servers, 12
+  min): cheat bot 5 and 4 bends, proof on both; clean bot 0. `#ac` / `rsac player` show "silent bends onto it".
 
 ## 3. Who sees what (admins only)
 
