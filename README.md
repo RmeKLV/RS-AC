@@ -20,7 +20,7 @@ DLLs (CoD4X and CodTV both answer) and flags cheat tools, DLLs from odd places a
 3. Put `install/admins.txt` (with your admins' Steam IDs) into `<fs_homepath>/aimlog/`
    (VPS: `/home/cod4x/.callofduty4/aimlog/`).
 4. Copy `install/_aclog.gsx` over your mod's `crazy/_aclog.gsx` (line-of-sight logger, test-cheat wall markers).
-5. Restart. The console says `rs_aimlog: loaded v2.13 ...`.
+5. Restart. The console says `rs_aimlog: loaded v2.14 ...`.
 6. **Key (once per server):** type `rsac key` in the console / rcon. Send wsad the whole line (it has the **server code**).
    He sends back a key: type `rsac key set RSAC1-...` **by rcon** and change map once. `rsac key` then says `OK`.
    Without a key RS-AC checks nothing. The server needs outgoing internet (https) - see `docs/GUIDE.md` 0b.
@@ -45,13 +45,17 @@ no-spread proof is merged into one person even without a cheat DLL; the aim-path
 Since v2.13 the **ghost test** (off by default, `rsac ghost on`): a hidden bot only the tested player is sent,
 jumping to spots behind walls - a wallhack / autowall aimbot aims there, a clean player cannot know. Each player is
 judged against his own luck (sham jumps with nothing there). See `docs/GUIDE.md` section 2e, with its honest limits.
+Since v2.14 the **twin command proof** (on by itself): the mayhembot cheat sends every silent-aim / no-spread shot in
+an extra command 1 ms after the one before - the server sees it, even with the cheat DLL hidden. 8 on one map =
+proof (`twincmd_min` in judge.txt). Real data: the 3 known mayhembot users 37-4208 on a map, every other player at
+most 1. See `docs/GUIDE.md` section 2f. Ghost test: a shot near the ghost now needs the 200 ms lock too.
 
 ## Start here: type `#ac` in chat
 
 In game, an admin types **`#ac`** in the normal chat. Nobody else sees that line, and only he sees the answer:
 
 ```
-RS-AC v2.13 | LIVE | all OK | 6 players
+RS-AC v2.14 | LIVE | all OK | 6 players
  1 Suspicious now (1)   2 Players   3 Server   4 Help   5 Missed (2)
  #ac <number>   or   #ac <name>
 ```

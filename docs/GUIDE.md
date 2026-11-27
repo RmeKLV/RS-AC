@@ -356,7 +356,7 @@ player folder, and an admin message for a PROOF. A proof needs at least 5 follow
 1 in a million; until the server has 500 clean jumps of its own it uses the rate measured on real UPT players
 (side 4.5 %, wall 2 % chance follows) and says "learning" instead of PROOF. A wall follow counts only when the aim
 **stays** on the ghost for 200 ms (an aimbot locks on; a crosshair sweeping past does not count - v2.13, after a
-clean player's sweeps came close to a false weak). Jumps never count while a real enemy is in view, he
+clean player's sweeps came close to a false weak). Since v2.14 a **shot** near the ghost counts only after that lock too (a spray across it is no hit). Jumps never count while a real enemy is in view, he
 is taking damage, he is already spinning, or the spot is within 3 deg of his crosshair.
 
 **Test results** (rig, 20 min x 8 servers, bot cheats that work like the real mayhembot aimbot: target in its
@@ -368,6 +368,8 @@ FOV circle, visible or behind a wall the gun penetrates):
 - wsad in game with no cheat: 0 of 10 wall and 0 of 32 side follows; with test markers on: 22 of 27, P 3e-20.
 - v2.13 (200 ms lock): 35 deg circle 2 PROOF + 2 weak, 6 deg circle 3 weak + 1 none, clean bot 0 verdicts; near
   jumps locked 29 of 40 by the aimbots, 0 of 20 by the clean bot.
+- v2.14 (shots need the lock): 35 deg circle 3 PROOF + 1 none, 6 deg circle 1 PROOF + 3 weak, clean bot 0 verdicts
+  (best luck 0.07); near jumps locked 25 of 31 by the aimbots, 0 of 25 by the clean bot.
 
 **Honest limits - what it cannot catch.**
 - A cheat that **skips players named [BOT]** or with ping 0 never reacts. We cannot hide the [BOT] name (master
@@ -381,6 +383,18 @@ FOV circle, visible or behind a wall the gun penetrates):
   counts undercover players there), and the `[BOT]` row during a test.
 - Only gametypes checked on the rig are known safe: dm, war, sd, sab, snr, koth, dom, kc (11-26, again 11-27). Third-party
   server bots may shoot at it (it takes no damage).
+
+## 2f. Twin commands (mayhembot silent aim / no spread proof, 2026-11-27)
+Found by taking the mayhembot cheat DLL apart (docs/research/2026-11-27-mayhembot-full-study.md). With silent aim or
+no spread on, the cheat sends **one extra command on every shooting frame**: stamped 1 ms after the command before,
+carrying the bent shot angles, followed by the normal command with his real view. The cheater's screen never moves.
+The server sees a lone 1 ms step between normal steps next to a shot, with the view jumping out and straight back.
+- **TWIN proof** (judge kind `twincmd`): `twincmd_min` (judge.txt, default 8) such out-and-back twins on one map.
+  Admins get a red `TWIN proof` line, the player goes on WATCH, and cheat twins (new IDs from "Anti Ban") are merged.
+- UPT data (191 players, a week): the three mayhembot users had 37 to 4208 on a map, also NoMercy on CoD4X 21.8
+  with the new manual-mapped version that no DLL check sees. Every other player had at most 1 on any map.
+- It catches the shot method, not a file, so renaming or hiding the DLL changes nothing. Cheats that bend the
+  real command instead (no extra command) are not caught by this check; SILENTHB / NOSPREAD still watch those.
 
 ## 3. Who sees what (admins only)
 
