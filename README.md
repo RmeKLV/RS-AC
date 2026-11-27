@@ -20,7 +20,7 @@ DLLs (CoD4X and CodTV both answer) and flags cheat tools, DLLs from odd places a
 3. Put `install/admins.txt` (with your admins' Steam IDs) into `<fs_homepath>/aimlog/`
    (VPS: `/home/cod4x/.callofduty4/aimlog/`).
 4. Copy `install/_aclog.gsx` over your mod's `crazy/_aclog.gsx` (line-of-sight logger, test-cheat wall markers).
-5. Restart. The console says `rs_aimlog: loaded v2.17 ...`.
+5. Restart. The console says `rs_aimlog: loaded v2.18 ...`.
 6. **Key (once per server):** type `rsac key` in the console / rcon. Send wsad the whole line (it has the **server code**).
    He sends back a key: type `rsac key set RSAC1-...` **by rcon** and change map once. `rsac key` then says `OK`.
    Without a key RS-AC checks nothing. The server needs outgoing internet (https) - see `docs/GUIDE.md` 0b.
@@ -59,13 +59,16 @@ Since v2.17 the **rapid fire tap proof** (on by itself): the new mayhembot v1.2 
 every 120-150 ms while the button is held - no 1 ms re-press, so the older rapid fire sign missed it. 8 such taps
 on one map = proof (`rapidtap_min` in judge.txt). Real data: the 2 known v1.2 users 9-42 on a map, every other
 player at most 3 (mouse-wheel fire binds tap 10-60 ms apart and never count). See `docs/GUIDE.md` section 2g.
+Since v2.18 fewer wrong "probably the same" hints: a Windows user / game folder that players with 3 or more
+different Steam IDs share (an install folder many people use) no longer counts as "same pc", and old hints
+are worked out again when the server starts (real data: 941 hints -> 136; almost all were such folders).
 
 ## Start here: type `#ac` in chat
 
 In game, an admin types **`#ac`** in the normal chat. Nobody else sees that line, and only he sees the answer:
 
 ```
-RS-AC v2.17 | LIVE | all OK | 6 players
+RS-AC v2.18 | LIVE | all OK | 6 players
  1 Suspicious now (1)   2 Players   3 Server   4 Help   5 Missed (2)
  #ac <number>   or   #ac <name>
 ```

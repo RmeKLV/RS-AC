@@ -547,7 +547,9 @@ CoD4X player ID, GUID and name he was seen with.
   is merged into him (`merges.log`: "same PC + name, no Steam, a cheat DLL on both"). IPv6 players get IP
   fingerprints too (full address + /64 network).
 - **Only suggested (an admin decides):** the same IP, the same IP network (/24), the same Windows user folder or
-  game folder (from his DLL list), the same GUID, the same name. `aimlog_person` shows
+  game folder (from his DLL list), the same GUID, the same name. (v2.18) A folder that players with 3 or more
+  different Steam IDs share is an install folder many people use, not one PC: it no longer counts, and old
+  hints that rested on it alone go away when the server loads the person index. `aimlog_person` shows
   `PROBABLY THE SAME AS P28960-000017 (ip+pc)`. `aimlog_link <a> <b>` makes them one person (final; both full
   records are kept in `aimlog/players/merges.log`), `aimlog_unlink <a> <b>` says "not the same" for good.
 - **Merges and verdicts:** a cheater verdict always survives a merge; "cleared" survives only if every part was
