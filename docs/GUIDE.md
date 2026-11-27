@@ -326,6 +326,62 @@ cheater list fed after an alert gave BAD + ODD + PROXY + GAMEDLL + 3 NEW-AT-ALER
 **Which client:** every join is logged with the client version (`xver`: CodTV 21.4, official 21.8) and protocol
 (`aimlog/clients.log`); `aimlog_client <slot>` shows them with his full userinfo.
 
+## 2e. Ghost test (wallhack / aimbot proof, 2026-11-27)
+
+**What it does.** One extra bot - the *ghost* - is sent **only to the player being tested**, always hidden behind
+cover. It jumps to random hidden spots for about a second each. A clean player cannot know where it is; a
+wallhack (ESP) or an aimbot reads it from the hidden player list, and the aim goes there. Most jumps are in front
+of him behind a wall the current gun shoots through (that is what aimbots with "autowall" lock onto); some are
+beside / behind him (360 aimbots). About 1 jump in 3 is a **sham**: the same random spot, but nothing is there.
+A clean player "follows" real and sham jumps equally often by chance; a cheat follows only the real ones. So every
+player is measured against his own jumpiness, not against a fixed number.
+
+**Commands** (`#ac` in game or `rsac` by rcon):
+- `rsac ghost on` / `off` - off by default. On: players on **watch** / suspects are tested now and then, and a few
+  clean players per map get one short control test (that is how the server learns its own clean rate).
+- `rsac ghost test <player>` - test one player now (starts when he is alive, out of a fight, and 2 public slots
+  are free). One test at a time, about 40 s, up to 12 jumps.
+- `rsac ghost` - status: on/off, mod part OK, which test runs, the clean rate this server has learned.
+
+**What players see.** Nothing, if clean: the ghost only stands where he cannot see it, hides the moment he could
+(5 eye points, 400 units), is never sent to anyone else, makes no sound, cannot be hit or killed (bullets pass
+through: no blood, hitmarker or kill - checked in game 11-27), and never stands in a bomb / flag / hill zone. Its
+name is `[BOT]<name>` (CoD4X master servers ban servers whose bots are not named [BOT]). Between tests it is
+**undercover**: not in the server browser and not on the scoreboard; only during a test its row shows. It joins
+when a test is due and leaves 60 s after the last one. Facing, distance (450-1800 units)
+and how long it shows are random, so there is no fixed pattern to learn.
+
+**Verdicts** go the same road as the no-spread proof: `aimlog/ghost.txt` (one line per test), the judge, his
+player folder, and an admin message for a PROOF. A proof needs at least 5 follows over 2 tests at odds below
+1 in a million; until the server has 500 clean jumps of its own it uses the rate measured on real UPT players
+(side 4.5 %, wall 2 % chance follows) and says "learning" instead of PROOF. A wall follow counts only when the aim
+**stays** on the ghost for 200 ms (an aimbot locks on; a crosshair sweeping past does not count - v2.13, after a
+clean player's sweeps came close to a false weak). Jumps never count while a real enemy is in view, he
+is taking damage, he is already spinning, or the spot is within 3 deg of his crosshair.
+
+**Test results** (rig, 20 min x 8 servers, bot cheats that work like the real mayhembot aimbot: target in its
+FOV circle, visible or behind a wall the gun penetrates):
+- aimbot with a 35 deg circle: PROOF / weak on most servers, near jumps followed 10 of 11 (13 of 13 a run before).
+- aimbot with a **6 deg** circle (a careful cheater): PROOF on 1 of 4 servers in 20 min, the others weak / close;
+  near jumps (3-6 deg from his crosshair) followed 17 of 20.
+- clean bot: no false verdict on any server in any run.
+- wsad in game with no cheat: 0 of 10 wall and 0 of 32 side follows; with test markers on: 22 of 27, P 3e-20.
+- v2.13 (200 ms lock): 35 deg circle 2 PROOF + 2 weak, 6 deg circle 3 weak + 1 none, clean bot 0 verdicts; near
+  jumps locked 29 of 40 by the aimbots, 0 of 20 by the clean bot.
+
+**Honest limits - what it cannot catch.**
+- A cheat that **skips players named [BOT]** or with ping 0 never reacts. We cannot hide the [BOT] name (master
+  server rule). Whether mayhembot skips bots is unknown.
+- An aimbot that takes **only visible** enemies (no autowall) never sees a ghost; the ghost is never visible.
+- A careful ESP user who **does not move his aim** to what he sees on the wallhack is not caught by this test (the
+  other witnesses still watch him).
+- A very small aimbot circle (under 3 deg) or a cheater who rarely looks at thin walls gets few usable jumps: it
+  can take several tests (or maps) to reach a verdict.
+- A sharp-eyed player can notice the scoreboard count `( N )` is one higher than the rows between tests (CoD4X
+  counts undercover players there), and the `[BOT]` row during a test.
+- Only gametypes checked on the rig are known safe: dm, war, sd, sab, snr, koth, dom, kc (11-26, again 11-27). Third-party
+  server bots may shoot at it (it takes no damage).
+
 ## 3. Who sees what (admins only)
 
 **Suspicious this map (v2.11).** When point-giving signs of 2+ different kinds pile up on one map (say silent + rapid
