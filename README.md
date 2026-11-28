@@ -158,4 +158,8 @@ when an admin asks (menu: player -> 1, or `rsac ss <player>`):
 | `install/` | everything you need: the plugin (Linux `.so`, Windows `.dll`), config lines, admin list, the mod's `_aclog.gsx` |
 | `docs/GUIDE.md` | full guide: how each test works, all settings, files, rollout |
 
+## Support
+
+If RS-AC helps your server, you can buy me a coffee: **[ko-fi.com/rmeklv](https://ko-fi.com/rmeklv)**
+
 Private — RS team only. Built and ready to install; the source is not part of this repository.
