@@ -497,6 +497,7 @@ itself at every map change (v1.3) - no cron, no Python needed.**
 |---|---|---|
 | `aimlog/aim_<map>_p<port>_<id>.bin.gz` | packed recording of one map (all players), v2.8: kept only for a map with an alert or a watched player (`rs_ac_rec_keep`) | 2 days (`rs_ac_keep_days`) |
 | `aimlog/aim_..._A.bin.gz` | a map that had an alert (renamed when it ends) | 14 days (`rs_ac_keep_alert_days`) |
+| `aimlog/aim_..._P.bin.gz` | (v2.21) a map with a PROOF (twin, rapid fire, silenthb, nospread, mayhembot.dll ...) - the size cap deletes these last | 30 days (`rs_ac_keep_proof_days`) |
 
 **Recordings since v2.8** (a 24/7 server made ~100 empty files a day and ~13 MB per player per hour):
 - A recording with no player in it (empty server, the short open around a map change) is deleted when it closes.
@@ -1208,6 +1209,7 @@ New admins: `rsac` (section 0) covers normal work. Everything below still works 
 | `rs_ac_wh_ep_ms` | 300 | WALLHACK: a moment counts only once it follows the hidden enemy this long (0 = every brush, the old test) |
 | `rs_ac_keep_days` | 2 | days to keep recordings / demos without an alert |
 | `rs_ac_rec_keep` | 1 | v2.8: which map recordings stay: 0 alert only, 1 alert or watched player, 2 every map with players |
+| `rs_ac_keep_proof_days` | 30 | v2.21: days a map recording with a proof (`aim_..._P.bin.gz`) is kept; the size cap `rs_ac_max_mb` takes them last |
 | `rs_ac_shared` | (empty) | v2.20: one folder that ALL your servers on this host can write (absolute path, the same on each). Every proof is noted there; when a player with proof on one of your other servers joins, the admins online hear it and `#ac` shows it on his page. Information only - staff decide. Empty = off. |
 | `rs_ac_rec_pack` | 1 | v2.8: packed `.bin.gz` recordings (0 = old raw `.bin`) |
 | `rs_ac_keep_alert_days` | 14 | days to keep recordings / demos with an alert |
