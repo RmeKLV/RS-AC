@@ -20,7 +20,7 @@ DLLs (CoD4X and CodTV both answer) and flags cheat tools, DLLs from odd places a
 3. Put `install/admins.txt` (with your admins' Steam IDs) into `<fs_homepath>/aimlog/`
    (VPS: `/home/cod4x/.callofduty4/aimlog/`).
 4. Copy `install/_aclog.gsx` over your mod's `crazy/_aclog.gsx` (line-of-sight logger, test-cheat wall markers).
-5. Restart. The console says `rs_aimlog: loaded v2.19 ...`.
+5. Restart. The console says `rs_aimlog: loaded v2.20 ...`.
 6. **Key (once per server):** type `rsac key` in the console / rcon. Send wsad the whole line (it has the **server code**).
    He sends back a key: type `rsac key set RSAC1-...` **by rcon** and change map once. `rsac key` then says `OK`.
    Without a key RS-AC checks nothing. The server needs outgoing internet (https) - see `docs/GUIDE.md` 0b.
@@ -66,13 +66,16 @@ Since v2.19 those old hints really stay gone (v2.18 removed them, but the next s
 file: real data 1367 hints -> 247). And when the server cannot write files in its home folder (`fs_homepath`),
 the console says so once per map and every admin gets one private chat line - before, the only sign was
 "could not open" in the console and no recordings at all.
+Since v2.20, if you run several servers on one host: set `rs_ac_shared` (one folder all of them can write) and a
+player with proof on one of your servers is announced to the admins when he joins another (info only, staff decide).
+See `docs/GUIDE.md` section 4b.
 
 ## Start here: type `#ac` in chat
 
 In game, an admin types **`#ac`** in the normal chat. Nobody else sees that line, and only he sees the answer:
 
 ```
-RS-AC v2.19 | LIVE | all OK | 6 players
+RS-AC v2.20 | LIVE | all OK | 6 players
  1 Suspicious now (1)   2 Players   3 Server   4 Help   5 Missed (2)
  #ac <number>   or   #ac <name>
 ```

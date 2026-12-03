@@ -535,6 +535,14 @@ become a new player with a clean history. Now every player gets a permanent **pe
 (the server port + a number, never reused) and one line in `aimlog/players/index.txt` with every Steam ID,
 CoD4X player ID, GUID and name he was seen with.
 
+- **(v2.20) Several servers on one host:** each server keeps its own `aimlog`, so a cheater caught on one looked
+  clean on the other (UPT 12-03: 15 twin proofs on SniperOnly, nothing on Promod). Set `rs_ac_shared` to one folder
+  all of them can write (for example `set rs_ac_shared "/home/ogp_agent/OGP_User_Files/rsac_shared"` in each
+  server's config - quote it). Then every proof is noted in `<folder>/proofs.txt` (once per player, kind and map),
+  and when such a player joins another of your servers the admins online get one private line, e.g.
+  `OsTaD has proof on another server: twincmd 15 maps on 27016 (same Steam ID), last 2026-12-02`; `#ac` lists him
+  under Suspicious now and shows it on his page. Same person = same Steam ID; without one on either side the same
+  GUID or CoD4X player ID. Two different Steam IDs are never matched (brothers, a cafe PC). Nothing is decided for you.
 - **Linked automatically (hard proof):** the same Steam ID, or the same CoD4X player ID (both checked by the
   server when he connects). When his Steam ID points to one person and his player ID to another, the two become
   one person - **except** when both already have different Steam IDs: a CoD4X player ID belongs to a game
@@ -1200,6 +1208,7 @@ New admins: `rsac` (section 0) covers normal work. Everything below still works 
 | `rs_ac_wh_ep_ms` | 300 | WALLHACK: a moment counts only once it follows the hidden enemy this long (0 = every brush, the old test) |
 | `rs_ac_keep_days` | 2 | days to keep recordings / demos without an alert |
 | `rs_ac_rec_keep` | 1 | v2.8: which map recordings stay: 0 alert only, 1 alert or watched player, 2 every map with players |
+| `rs_ac_shared` | (empty) | v2.20: one folder that ALL your servers on this host can write (absolute path, the same on each). Every proof is noted there; when a player with proof on one of your other servers joins, the admins online hear it and `#ac` shows it on his page. Information only - staff decide. Empty = off. |
 | `rs_ac_rec_pack` | 1 | v2.8: packed `.bin.gz` recordings (0 = old raw `.bin`) |
 | `rs_ac_keep_alert_days` | 14 | days to keep recordings / demos with an alert |
 | `rs_ac_max_mb` | 3000 | size cap for aimlog + demos together. Shot cards get their own 10 % share of it and never cause deletions |
