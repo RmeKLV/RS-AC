@@ -1421,3 +1421,21 @@ within 2 s, else **calm**. At map end (or when he leaves, 2+ min played) one lin
 - `HOLDS MOSTLY IN FIGHTS` = 6+ holds, 1+ min of fights, and the fight rate at least 3x the calm rate + 0.5/min.
 - No points, no alert, no judge: the numbers first have to show where honest connections end. Holds shorter than
   100-240 ms (depends on his packet rate) are not counted. The cost is a few additions per command; nothing is sent.
+
+## Hit registration tally (v2.26, record only)
+
+"Some players are harder to hit." For every fully scoped bullet RS-AC already knows the shooter's screen (the view
+he clicked on, with the bullet's own spread) and the exact hitboxes at that moment (antilag on). Per TARGET per map
+it now counts:
+
+- screen on his hitbox, bullet hit him;
+- screen on his hitbox, bullet hit **no player** (the case players complain about);
+- bullet hit him with the screen off his hitbox.
+
+At map end (or when he leaves) one line per target goes to `aimlog/hitreg.log`, with who missed him:
+
+`2026-12-11 20:14:03;mp_toujane_beta;Bella;pid 123;model playermodel_dnf_duke;scoped shots with the shooter's screen on his hitbox 14: bullet hit him 11, missed 3 (21%); hits on him with the screen off his hitbox 2; missed by wasd x2, aR x1`
+
+The model is his body model at his last tallied shot (UPT VIP / prestige skins are custom models, and a model
+carries its own hitboxes). One extra trace per missed scoped bullet (a few thousand a day). No points, no alert: the numbers first show how
+often it happens, on which days and against which players (compare with `aimlog/lag.log` for the same map).
