@@ -1402,3 +1402,22 @@ copy rs_aimlog.dll "D:\Games\Call of Duty 4 Server Test\plugins\"
 ```
 The import library is generated from the server exe: `gendef cod4x18_dedrun.exe` then
 `dlltool -d cod4x18_dedrun.def -D cod4x18_dedrun.exe -l libcom_plugin.a`.
+
+## Lag witness (v2.25, record only)
+
+A fake-lag switch (IW3SR's "artificial latency / packet loss", lag macros) holds a player's own commands back for
+100-500 ms and then sends them in one burst: on the server he freezes, then jumps, and is harder to hit. Every
+command carries the time his game made it; the server knows when it arrived. A command made on time but delivered
+late is a **hold**. A frozen game (alt-tab, loading) makes no commands, so it is never a hold; a stall of the server
+itself delays everyone and is skipped.
+
+Real lag comes at random; a switch is used in fights. Each second counts as **fight** when he fired, killed or died
+within 2 s, else **calm**. At map end (or when he leaves, 2+ min played) one line per player goes to
+`aimlog/lag.log`, and a `lag:` line to `clients.log` when he had any holds:
+
+`lag: ping 48; calm 412 s 0 holds (0.0/min); fight 171 s 37 holds (13.0/min); hold ms med 252 p90 270 max 410; regular 86%; server stalls skipped 0; HOLDS MOSTLY IN FIGHTS (record only)`
+
+- `regular` = share of holds within 25 % of the median length: a switch set to a fixed value repeats itself.
+- `HOLDS MOSTLY IN FIGHTS` = 6+ holds, 1+ min of fights, and the fight rate at least 3x the calm rate + 0.5/min.
+- No points, no alert, no judge: the numbers first have to show where honest connections end. Holds shorter than
+  100-240 ms (depends on his packet rate) are not counted. The cost is a few additions per command; nothing is sent.
