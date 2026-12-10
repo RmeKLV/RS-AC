@@ -598,6 +598,9 @@ every write and each change is appended to `players/changes.log` first.
 - `WARNING` lines when something went quiet: bullets traced 0 but kills > 0 (an engine update broke the hook?),
   module lists requested but none received, any self-check mismatch, a file that could not be written, a hook
   that should be there but is not. Online admins get one chat line per map: `[RS-AC] plugin warning: ...`.
+- (v2.23) a `write error:` line for each file that could not be written on that map (up to 3, then a count): the
+  file, the place in the plugin and the reason, e.g. `write error: .../aimlog/export/learn_2026-12-10_p27016.txt
+  (learnio.inc.c:54): Permission denied`. `rsac health` shows the last one under `write errors`.
 
 Test servers only: `set rs_ac_idtest 1` gives bots person records too (for testing linking and folders).
 
