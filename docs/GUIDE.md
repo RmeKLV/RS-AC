@@ -1439,3 +1439,25 @@ At map end (or when he leaves) one line per target goes to `aimlog/hitreg.log`, 
 The model is his body model at his last tallied shot (UPT VIP / prestige skins are custom models, and a model
 carries its own hitboxes). One extra trace per missed scoped bullet (a few thousand a day). No points, no alert: the numbers first show how
 often it happens, on which days and against which players (compare with `aimlog/lag.log` for the same map).
+
+## Skin hitbox audit (v2.27, Linux, record only)
+
+Custom player skins carry their own hitboxes, and some are broken. On UPT (12-10) `boba_fett` and `darth_maul` have
+NO hitbox on the torso bones back_low and back_mid, so chest shots pass through; `carnage`, `mandalorian` and `ash`
+have boxes far bigger than the body. Since v2.27:
+
+- The first time a body model is seen on a player in a map, RS-AC reads its hitbox table (body + attached head) and
+  writes one line to `aimlog/skins.log`, measured against the stock body (body_mp_usmc_sniper):
+
+  `2026-12-11 20:14:03;mp_toujane_beta;model boba_fett;hitboxes 17;torso 2384 in3 (46% of a stock body);biggest box 19x9x8 in (0.6x the biggest stock box);all boxes 9407 in3 (79% of stock);SMALL TORSO (chest shots can pass through)`
+
+  Verdicts: `normal`, `SMALL TORSO` (torso boxes under 60% of stock), `OVERSIZED` (one box over 3x the biggest stock
+  box, or all boxes over 2x stock). Abnormal skins are also printed in the server console.
+- `hitreg.log` (v2.26) only sees shots that were on the server's own hitbox, so it was blind to a skin with no torso
+  boxes. A fully scoped bullet that hit nobody is now also tested against the stock torso boxes placed on the nearest
+  enemies' own back_low / back_mid bones. Passing through one is counted per target (`bullets that hit nobody but went
+  through a stock body's torso on his bones N` in `hitreg.log`) and per skin at map end in `skins.log`.
+
+Cost: a distance check per enemy per missed scoped bullet, and two bone matrices for an enemy within 40 in of the
+line. No points, no alert, nothing sent to players. The fix for a broken skin is in the mod (its model files), not in
+RS-AC. Windows servers: not available (the engine functions it needs are Linux only).
