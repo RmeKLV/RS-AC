@@ -293,6 +293,7 @@ and **right after every alert**) is checked and every item gets flags:
 | `NEW-AT-ALERT` | a DLL that was not in his earlier lists this visit, found in the list taken right after an alert | yes |
 | `NEW` | a DLL loaded mid-game (not in his earlier lists this visit) | no (log) |
 | `RUNTIME` | (v2.22) `MSVCP140` + `VCRUNTIME140` (and often `usp10`) appeared mid-visit - not in any earlier list this visit. Mayhem v1.2 loads these when it is started inside a running game. A weak sign (judge `dll_new`), never proof: about 3 % of honest PCs have them from the start, so only the appearance counts. Shown as a `# RUNTIME:` line at the top of `aimlog_modules` for the rest of the visit, and `RUNTIME-NEW` in `clients.log` | no (log) |
+| `MOD` | (v2.24) a known client mod, named by a `mod` rule in `modrules.txt` (`mod <pattern>|<name>`). Built in: IW3SR (public speedrun/deathrun client with a bunny-hop script and a fake-lag option). Not a cheat and never sent to the judge: admins get one yellow chat line per visit, `aimlog_modules` shows a `# CLIENT MOD:` line, `clients.log` and `modflags.log` name it. Whether it is allowed is your server's rule | chat once per visit |
 | `PROXY` | a game-folder DLL with an injection name (`d3d9.dll`, `dinput8.dll`, `version.dll`, ...). DXVK / ReShade use these too | no (log) |
 | `GAMEDLL` | any other unknown DLL in the game folder | no (log) |
 | `RARE` | almost nobody else has it (<= `rs_ac_mod_rare` players, once >= `rs_ac_mod_minplayers` players are recorded) | no (log) |
