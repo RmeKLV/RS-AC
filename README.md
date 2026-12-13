@@ -129,6 +129,8 @@ Every menu entry is one of these words, so `/rcon rsac <word>` does the same (wi
 | `rsac find <text>` | everyone ever seen with that text in a name (also players who left) |
 | `rsac dlls <player>` / `rsac dlls find <name>` | his flagged programs and DLLs / who else has one |
 | `rsac alerts on` / `off` | private admin messages / log only |
+| `rsac ghost on` / `off` | ghost test (wallhack / aimbot proof), off by default |
+| `rsac ghost test <player>` · `rsac ghost` | test one player now · status |
 | `rsac mode live` / `test` / `watch` | real server / test server / check only players on watch |
 | `rsac health` · `rsac key [set <key>]` · `rsac clean` | is every part working · license · free disk space now |
 | `rsac test ...` | test cheats on a test server (below) |

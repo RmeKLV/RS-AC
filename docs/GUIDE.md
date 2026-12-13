@@ -79,6 +79,8 @@ no change and never treats `#ac` as one of its commands.
 | `rsac find <text>` | everyone ever seen with `<text>` in a name, also players who left | |
 | `rsac dlls <player>` / `rsac dlls find <name>` | his flagged programs + DLLs / every stored list with that name | `aimlog_modules`, `aimlog_modfind` |
 | `rsac alerts on` / `off` | admins in game get private messages / only log everything (shadow mode) | |
+| `rsac ghost on` / `off` | ghost test, a hidden bot that proves wallhacks and aimbots; off by default (section 2e) | |
+| `rsac ghost test <player>` · `rsac ghost` | test one player now · status | |
 | `rsac mode live` / `test` / `watch` | real server, test server, or check only players on watch (below) | |
 | `rsac health` | is every part of the plugin working | |
 | `rsac key` / `rsac key set <key>` | the license key (section 0b) | |
@@ -343,7 +345,7 @@ beside / behind him (360 aimbots). About 1 jump in 3 is a **sham**: the same ran
 A clean player "follows" real and sham jumps equally often by chance; a cheat follows only the real ones. So every
 player is measured against his own jumpiness, not against a fixed number.
 
-**Commands** (`#ac` in game or `rsac` by rcon):
+**Commands** (`rsac` by rcon; from v2.28 also `#ac ghost ...` in game):
 - `rsac ghost on` / `off` - off by default. On: players on **watch** / suspects are tested now and then, and a few
   clean players per map get one short control test (that is how the server learns its own clean rate).
 - `rsac ghost test <player>` - test one player now (starts when he is alive, out of a fight, and 2 public slots
