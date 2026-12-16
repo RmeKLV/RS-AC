@@ -187,5 +187,3 @@ when an admin asks (menu: player -> 1, or `rsac ss <player>`):
 ## Support
 
 If RS-AC helps your server, you can buy me a coffee: **[ko-fi.com/rmeklv](https://ko-fi.com/rmeklv)**
-
-Private — RS team only. Built and ready to install; the source is not part of this repository.
