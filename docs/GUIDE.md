@@ -1463,3 +1463,71 @@ have boxes far bigger than the body. Since v2.27:
 Cost: a distance check per enemy per missed scoped bullet, and two bone matrices for an enemy within 40 in of the
 line. No points, no alert, nothing sent to players. The fix for a broken skin is in the mod (its model files), not in
 RS-AC. Windows servers: not available (the engine functions it needs are Linux only).
+
+## 11. Version history
+
+What changed in each release (moved here from the README, 2026-12-18).
+
+Since v2.8 map recordings are packed (5-8x smaller) and kept only for maps with an alert or a watched player
+(`rs_ac_rec_keep`, `docs/GUIDE.md` section 4) - a 24/7 server no longer piles up files.
+Since v2.9 a cheat that fires on every shot writes one `burst +N more` line instead of hundreds, and a cheater
+who spoofs his player ID / GUID (mayhembot) is merged into one person when his PC, name and cheat DLL match.
+Since v2.9.1 WALLHACK counts only moments that follow a hidden enemy for 300 ms or more, and its limit grows
+with the player's time alive on the map (5 s per 30 min) - sniper players no longer trip it by sweeping angles.
+PC fingerprints skip standard folders and stock user names (fewer false same-PC links).
+Since v2.10 (tuned on a week of real UPT data) **no recoil** gives judge points, and an admin who joins gets ONE
+chat line with everything caught since his last visit (even weeks ago); the list is on the `#ac` **Missed** screen.
+Old `aimlog/judge.txt` files are updated by themselves (only the untouched recoil lines).
+Since v2.12 cheat rules are **shared**: one catch on any RS-AC server flags that DLL / tool on every server within a
+day (signed, with the key list - no update needed).
+Since v2.11 `rsac suspects` says in plain words what was found and what to do (`rsac suspects full` = the old
+table); new signs **rapid fire** (fire pressed again within 5 ms - a macro) and **forged module list**; admins get
+a private **suspicious this map** note (2+ kinds of signs, not proof); a spoofed-ID cheater with silent-aim or
+no-spread proof is merged into one person even without a cheat DLL; the aim-path numbers no longer give z 20+.
+Since v2.13 the **ghost test** (off by default, `rsac ghost on`): a hidden bot only the tested player is sent,
+jumping to spots behind walls - a wallhack / autowall aimbot aims there, a clean player cannot know. Each player is
+judged against his own luck (sham jumps with nothing there). See `docs/GUIDE.md` section 2e, with its honest limits.
+Since v2.14 the **twin command proof** (on by itself): the mayhembot cheat sends every silent-aim / no-spread shot in
+an extra command 1 ms after the one before - the server sees it, even with the cheat DLL hidden. 8 on one map =
+proof (`twincmd_min` in judge.txt). Real data: the 3 known mayhembot users 37-4208 on a map, every other player at
+most 1. See `docs/GUIDE.md` section 2f. Ghost test: a shot near the ghost now needs the 200 ms lock too.
+Since v2.15 the ghost test also catches **silent aim**: the view of a silent-aim cheat never moves, but its bent
+shots (in the twin commands) pointing at the hidden ghost on 2 jumps = ghost proof (mayhem's silent aim + auto shoot
++ autowall shoots it through the wall by itself). See `docs/GUIDE.md` section 2f.
+Since v2.16 the DLL lists flag two more odd cases (a user's Desktop / Downloads / Documents / Temp on any drive, and a
+renamed Windows system DLL outside Windows - 0 of 240 clean PCs), ask for a fresh list at a player's first proof on a
+map, and copy his list to `aimlog/export/cheater_lists/` - send those files to wsad to grow the shared cheat rules.
+Since v2.17 the **rapid fire tap proof** (on by itself): the new mayhembot v1.2 Rapid Fire presses fire for one frame
+every 120-150 ms while the button is held - no 1 ms re-press, so the older rapid fire sign missed it. 8 such taps
+on one map = proof (`rapidtap_min` in judge.txt). Real data: the 2 known v1.2 users 9-42 on a map, every other
+player at most 3 (mouse-wheel fire binds tap 10-60 ms apart and never count). See `docs/GUIDE.md` section 2g.
+Since v2.18 fewer wrong "probably the same" hints: a Windows user / game folder that players with 3 or more
+different Steam IDs share (an install folder many people use) no longer counts as "same pc", and old hints
+are worked out again when the server starts (real data: 941 hints -> 136; almost all were such folders).
+Since v2.19 those old hints really stay gone (v2.18 removed them, but the next save brought them back from the
+file: real data 1367 hints -> 247). And when the server cannot write files in its home folder (`fs_homepath`),
+the console says so once per map and every admin gets one private chat line - before, the only sign was
+"could not open" in the console and no recordings at all.
+Since v2.20, if you run several servers on one host: set `rs_ac_shared` (one folder all of them can write) and a
+player with proof on one of your servers is announced to the admins when he joins another (info only, staff decide).
+See `docs/GUIDE.md` section 4b.
+Since v2.21 a map with a proof keeps its recording 30 days (`aim_..._P.bin.gz`, `rs_ac_keep_proof_days`) - the
+proof itself can be looked at again weeks later; the size cap deletes these last.
+Since v2.22 the DLL check also notices when `MSVCP140` + `VCRUNTIME140` appear in a player's game mid-visit
+(mayhem v1.2 started inside the running game): a `# RUNTIME:` line in `aimlog_modules`, a weak sign for the judge, never proof.
+Since v2.23 a file that cannot be written is named in `aimlog/plugin/health.log` (`write error:` lines: file, place, reason)
+and the last one in `rsac health` - not just a count.
+Since v2.24 known client mods are named, not flagged: a player with IW3SR (speedrun client: bunny-hop script,
+fake-lag option) gets one yellow admin chat line per visit and a `# CLIENT MOD:` line in `aimlog_modules`. Add your own
+with `mod <pattern>|<name>` in `aimlog/modrules.txt`.
+Since v2.25 a lag witness records held-then-bursted packets (fake-lag switches) per player per map in
+`aimlog/lag.log`, split into calm vs fight time - record only, no alerts, nothing sent to players.
+Since v2.26 `aimlog/hitreg.log` counts per target how often a scoped shooter's screen was on his hitbox but the bullet
+hit no player (record only) - for "some players are harder to hit".
+Since v2.27 `aimlog/skins.log` audits every player skin's hitboxes against a stock body (missing torso boxes,
+oversized boxes) and counts missed scoped bullets that went through a stock torso on a broken skin (Linux, record only).
+Since v2.28 the ghost test also works from chat: `#ac ghost`, `#ac ghost on` / `off`, `#ac ghost test <player>`.
+v2.28 is also the first release whose plugin files really contain v2.24 to v2.27 above (they stayed at v2.23): update yours.
+Since v2.29 the DLL check also flags MSVCP140 + VCRUNTIME140 + usp10 loaded as three modules in a row (how mayhem loads them),
+on the join list too: a `# TRIO:` line in `aimlog_modules`, a `TRIO` line in `modflags.log` and a weak sign `dll_trio`
+(5 points, counts as a DLL kind, never proof). UPT data: 11 players with the pattern, all cheaters or the tester; 0 of ~3600 other lists.
