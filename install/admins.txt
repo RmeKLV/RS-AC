@@ -1,0 +1,10 @@
+# RS-AC admins: receive the private alerts and can use the #ac menu.
+# Location: <fs_homepath>/aimlog/admins.txt
+#
+# One ID per line: Steam ID, CoD4X player ID or GUID (the last 8 characters are enough).
+# aimlog_stats prints the IDs of everyone online. Text after # is ignored.
+# Read when a map loads, not on map_restart.
+#
+# Example:
+# 7656119XXXXXXXXXX   # admin name
+

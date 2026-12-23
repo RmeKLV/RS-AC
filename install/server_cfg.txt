@@ -1,0 +1,30 @@
+// ---- RS-AC: add to server.cfg, before the first map loads ----
+set rs_ac_key ""              // license key (RSAC1-...), see GUIDE section 2
+loadplugin rs_aimlog
+set rs_ac_mode live           // live, test (test servers only) or watch (checks only players on watch)
+set rs_ac_menu "#ac"          // chat menu for admins. off = no menu
+
+// ---- main settings ----
+set rs_ac 1                   // 0 = RS-AC off
+set rs_ac_record 1            // 0 = no map recordings
+set rs_ac_alerts 0            // 0 = log only, 1 = private messages to admins in game
+set rs_vislog 1               // visibility log from _aclog.gsx, needed for the wallhack check
+set sv_autodemorecord 0       // not needed, RS-AC records demos of suspects
+set rs_ac_modules 1           // check the program and DLL lists of players
+
+// ---- optional, shown with their defaults ----
+// set rs_ac_modules_min 10      // minutes between list requests
+// set rs_ac_mod_rare 2          // RARE = this many players or fewer have the program
+// set rs_ac_mod_minplayers 30   // players recorded before RARE is used
+// set rs_ac_ghost 0             // 1 = automatic ghost tests
+// set rs_ac_ss 0                // 1 = automatic screenshots at alerts (the game stutters briefly)
+// set rs_ac_ss_probe 0          // N = extra screenshot about every N minutes for players on watch
+// set rs_ac_rec_keep 1          // recordings kept: 0 = maps with an alert, 1 = also with a watched player, 2 = all
+// set rs_ac_keep_days 2         // days to keep files without an alert
+// set rs_ac_keep_alert_days 14  // days to keep files with an alert
+// set rs_ac_max_mb 3000         // size limit for aimlog + demos
+// set rs_ac_shared ""           // shared folder for several servers on one host
+
+// ---- test servers only ----
+// set rs_ac_mode test
+// set rs_ac_testcheats 1        // allow test cheats, see rsac test help
