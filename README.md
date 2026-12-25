@@ -30,7 +30,7 @@ RS-AC checks nothing without a key. The server needs outgoing https. A Windows b
 In game, admins type **`#ac`** in chat. Only they see the line and the answer.
 
 ```
-RS-AC v2.34 | LIVE | all OK | 12 players
+RS-AC v2.35 | LIVE | all OK | 12 players
  3 Bob CHEATING - cheat loaded into the game: mayhembot.dll (mayhem cheat) - today 20:14 on mp_crash
  1 Suspicious now (2)   2 Players   3 Server   4 Help   5 While you were away (3)
  #ac <number>   or   #ac <name>

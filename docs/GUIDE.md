@@ -57,7 +57,9 @@ rs_aimlog: shot tracing ON
 **First weeks:** the default `rs_ac_alerts 0` only logs. Look at the results with `rsac suspects`, then turn on admin
 messages with `rsac alerts on` (`set rs_ac_alerts 1` in `server.cfg` to keep it).
 
-**Update:** replace the plugin file, and `_aclog.gsx` when the release notes say so, then restart.
+**Update:** replace the plugin file, and `_aclog.gsx` when the release notes say so, then restart. The ghost test does not start with
+an `_aclog.gsx` that is too old. `rsac health` tells you. The file must replace the copy your mod starts, which can be in another folder
+than `crazy/`. Find all copies (Linux): `find / -name _aclog.gsx 2>/dev/null`.
 
 **Remove:** delete `loadplugin rs_aimlog` from `server.cfg` (or type `unloadplugin rs_aimlog`) and `set rs_vislog 0`.
 
@@ -76,7 +78,7 @@ RS-AC needs a key for each server (public IP + port). Without one the server run
 Keys are issued by the author, wsad.
 
 1. Type `rsac key`. It prints a line with the server code:
-   `RS-AC v2.34 build 3f9a1c | no key | server code: XXXX-XXXX-XXXXX | send the server code to wsad | check 8KQ2`
+   `RS-AC v2.35 build 3f9a1c | no key | server code: XXXX-XXXX-XXXXX | send the server code to wsad | check 8KQ2`
 2. Send the whole line to wsad. You get back a key that starts with `RSAC1-`.
 3. Type `rsac key set RSAC1-...` by rcon, or put it in `server.cfg` as `set rs_ac_key "RSAC1-..."`. Change the map once.
 
@@ -109,7 +111,7 @@ The server's public status shows `rsac` with the version, key ID and key status,
 An admin types `#ac` in chat. Only that admin sees the line and the answer.
 
 ```
-RS-AC v2.34 | LIVE | all OK | 12 players
+RS-AC v2.35 | LIVE | all OK | 12 players
  3 Bob CHEATING - cheat loaded into the game: mayhembot.dll (mayhem cheat) - today 20:14 on mp_crash
  1 Suspicious now (2)   2 Players   3 Server   4 Help   5 While you were away (3)
  #ac <number>   or   #ac <name>
@@ -237,12 +239,12 @@ Proof alerts admins at once and puts the player on watch.
 | Silent aim hit | `silenthb` | a bullet hit an enemy's hitbox, the same bullet from the player's own screen view would have missed it, and the view was back right after the shot. Uses the server's hitboxes with antilag. Linux |
 | No-spread | `nospread` | the weapon had 0.75 to 20 degrees of spread, but the bullet landed on the crosshair (within 20 % of the spread) because the shot command alone was turned against it. Hip fire only. Linux |
 | Twin commands | `twincmd` | 8 shots on one map sent in an extra command 1 ms after the last one, with a different aim that is gone right after. Silent aim and no-spread of mayhembot work this way, also when its DLL is hidden |
-| Rapid fire taps | `rapidtap` | 8 one-frame fire presses (25 ms at most) on one map, each 100 to 175 ms after the last. Mouse wheel binds are 10 to 60 ms apart and do not count |
+| Rapid fire taps | `rapidtap` | 8 one-frame fire presses (25 ms at most) on one map, each 100 to 175 ms after the last. Mouse wheel binds, click software and low fps do not count |
 | Ghost test | `ghostproof` | the aim, or silent shots, followed a hidden fake player ([section 8](#8-ghost-test)) |
 | Cheat program | `dll_bad` | a known cheat in the program or DLL list ([section 7](#7-program-and-dll-lists)). Known hacking tools are reported as such, not as cheating |
 
 Measured over one week with 191 players: users of mayhembot had 37 to 4208 twin commands on a map, everyone else 1 at most.
-Its rapid fire users had 9 to 42 taps on a map, everyone else 3 at most.
+Rapid fire taps were checked on 2917 recorded player-maps: 19 of 20 maps of its users are found, and nobody else.
 
 **Self-check:** every enemy hit the plugin traces is compared with the damage the game dealt. A shot the game does not confirm
 never counts as proof. The log then shows `SELFCHECK`, which is a note about the plugin, not about the player.
@@ -355,7 +357,7 @@ Normal players never see anything. With `rs_ac_alerts 1` online admins get priva
 | proof on another of your servers | `[RS-AC] Bob joined: CHEATING proof on another server: ...` |
 | known client mod, once per visit | `[RS-AC] Bob uses the CoD4QOL client mod - not a cheat, your server rules decide` |
 | RS-AC has a problem | `[RS-AC] needs attention: ... (rsac health)` |
-| new version, once per admin | `[RS-AC] New version: v2.34 is out, this server runs v2.33. Download: ...` |
+| new version, once per admin | `[RS-AC] New version: v2.35 is out, this server runs v2.34. Download: ...` |
 
 Every finding is also written to `aimlog/alerts.log` with time, map, player, IDs and value. Repeats within 1 s are written
 as one `burst +N more` line. Proof always gets its own line.
@@ -427,6 +429,7 @@ The same works in game: `#ac ghost ...`.
 - **Silent aim at the ghost:** silent shots bent onto the ghost on 2 real jumps and no control jump are proof.
 - **Visibility:** the ghost makes no sound, cannot be hit, and hides before the player could see it. It is named `[BOT]...`, as the
   CoD4X master server requires. Its scoreboard row shows only during a test.
+- **Mod file:** needs the `_aclog.gsx` of v2.35 or newer. With an older file no test starts.
 - **Game rules:** the mod does not count it for rounds, teams or scores. No test starts during a map or kick vote.
 - **Tested game types:** dm, war, sd, sab, snr, koth, dom, kc.
 
@@ -774,6 +777,7 @@ Needs `rs_ac_drawtools 1`, a Linux server and, on most clients, `developer 1` in
 
 | Version | Changes |
 |---|---|
+| 2.35 | Rapid fire proof: mouse wheels, click software and low fps no longer count, older notes of this kind are ignored. Ghost test: does not start with an old `_aclog.gsx`, `rsac health` says so. Program lists: Windows on another drive than C: is no longer reported as fake. New `_aclog.gsx` |
 | 2.34 | Commands with a fake time stamp are skipped and counted (`REFUSED COMMANDS` in `lag.log`) |
 | 2.33 | Ghost test: no longer holds rounds open, pauses during votes, continues after the ghost was kicked. New `_aclog.gsx` |
 | 2.32 | New wallhack check, record only. `rs_ac_wh_sec` and `rs_ac_wh_ep_ms` removed |

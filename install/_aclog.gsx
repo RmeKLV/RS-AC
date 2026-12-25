@@ -16,7 +16,7 @@
 // behind cover, at random hidden spots.
 // Plugin -> script: rs_gh_want "1" (keep the bot connected), rs_gh_name, rs_gh_cmd "<seq>;<target slot>;<team>;
 // <jump n>;<r|s>" (r = shown, s = control jump, shown to nobody), "" = stop.
-// Script -> plugin: rs_gh_gsc (heartbeat), rs_gh_slot, rs_gh_state "<seq>;<n>;<x>;<y>;<z>;<time>;<r|s>" /
+// Script -> plugin: rs_gh_gsc (heartbeat;file version), rs_gh_slot, rs_gh_state "<seq>;<n>;<x>;<y>;<z>;<time>;<r|s>" /
 // "<seq>;<n>;void;<why>" / "<seq>;off".
 // The mod never counts the ghost: it is not in level.players and is a "spectator" for every script. Only the
 // engine's sessionteam puts it on the enemy team.
@@ -306,7 +306,7 @@ ghostLoop()
 		now = getTime();
 		if (now - lastBeat >= 1000)
 		{
-			setDvar("rs_gh_gsc", now);
+			setDvar("rs_gh_gsc", now + ";2");   // ";2" = version of this file, the plugin refuses an older one
 			lastBeat = now;
 		}
 		if (level.rsGhSeq != "" && !isDefined(level.rsGhost))
